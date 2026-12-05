@@ -106,6 +106,9 @@ const upload = multer({
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.use(express.urlencoded({ extended: true, limit: '3mb' }));
+// 방주 화면에서 클럽으로 가는 링크: 클럽 주소(CLUB_URL)로 바로 — 예전 /club 를 거치지 않음 (2026-11-22)
+const CLUB_HOME = String(process.env.CLUB_URL || '/club').replace(/\/$/, '');
+app.use((req, res, next) => { res.locals.CLUB_HOME = CLUB_HOME; next(); });
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/photos', express.static(PHOTO_DIR));
 app.use(

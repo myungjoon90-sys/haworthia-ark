@@ -23,7 +23,7 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-10';  // v32c PC 사진 넘김 화살표 — 폰이 새 club.js·css 를 받도록
+const VERSION = 'club-11';  // v33.4 앱 아이콘 = 루미너스 사진 — 폰이 새 아이콘·sw 를 받도록
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----
 //  글 = 숨김·삭제 안 된 내 글 / 댓글 = 남의 글에 단 댓글 (내 글에 단 것·숨김·삭제 제외)
@@ -236,7 +236,7 @@ function mountClub(app, deps) {
       const groups = sheets.getArkList ? await sheets.getArkList() : [];
       for (const g of groups || []) for (const v of g.품종 || []) {
         const k = T.tagKey(v.품종명); if (!k) continue;
-        official.set(k, { name: v.품종명, maker: g.작출자, 모본: v.모본, 부본: v.부본, 영문명: v.영문명, 연도: v.작출연도, 등급: v.등급 });
+        official.set(k, { name: v.품종명, maker: g.작출자, 모본: v.모본, 부본: v.부본, 영문명: v.영문명, 연도: v.작출연도, 등급: v.등급, photo: v.사진URL || '' });
         names.set(k, v.품종명);
       }
     } catch (e) { console.warn('[club] 방주리스트 읽기 실패:', e.message); }
@@ -787,10 +787,12 @@ function mountClub(app, deps) {
                 FROM plants pl WHERE pl.user_id=? AND pl.deleted=0 AND pl.cert_status IN ('ok','pending') ORDER BY pl.cert_status='ok' DESC, pl.id DESC`).all(req.user.id);
     }
     const certTotal = (q("SELECT COUNT(*) n FROM plants WHERE cert_status='ok' AND deleted=0").get() || {}).n || 0;
+    // 사진: 클럽에 그 품종 게시물이 있으면 그 사진, 없으면 방주 갤러리(운영자가 올린 사진) — 2026-11-22
+    const arkPhoto = (u) => { u = String(u || '').trim(); if (!u) return ''; return u.startsWith('/') ? ARK_URL + u : u; };
     const official = [...ark.official.entries()].map(([k, v]) => {
-      const rep = tagRep(k);
+      const rep = tagRep(resolveTag(k));
       const c = rep ? cards([rep.id], req.user)[0] : null;
-      return { key: k, name: v.name, maker: v.maker, thumb: c && c.photos[0] ? c.photos[0].thumb : '' };
+      return { key: k, name: v.name, maker: v.maker, thumb: c && c.photos[0] ? c.photos[0].thumb : '', photo: arkPhoto(v.photo) };
     });
     page(res, 'ark', { mine, certTotal, official, TIERS, title: '방주' });
   });
@@ -822,10 +824,13 @@ function mountClub(app, deps) {
       categories: ['lifestyle', 'social'],
       start_url: req.B + '/', scope: req.B + '/', display: 'standalone',
       background_color: '#F5F1E6', theme_color: '#1F4129', lang: 'ko',
+      // 앱 아이콘 = 방주 갤러리 루미너스 사진 (사장님 2026-12-05 A안). 사진이 가장자리까지 꽉 차서 maskable 로 그대로 씀
+      // monochrome = 안드로이드 알림줄 작은 아이콘 (흰색 하월시아 모양, 바탕 투명)
       icons: [
-        { src: req.B + '/static/icon-192.png', sizes: '192x192', type: 'image/png' },
-        { src: req.B + '/static/icon-512.png', sizes: '512x512', type: 'image/png' },
-        { src: req.B + '/static/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        { src: req.B + '/static/icon-app-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: req.B + '/static/icon-app-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: req.B + '/static/icon-app-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        { src: req.B + '/static/icon-badge-96.png', sizes: '96x96', type: 'image/png', purpose: 'monochrome' },
       ],
     }));
   });
@@ -847,7 +852,7 @@ self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.
 self.addEventListener('push',e=>{
   let d={}; try{d=e.data?e.data.json():{};}catch(x){d={title:'Haworthia Club',body:e.data?e.data.text():''};}
   const url=new URL(d.url||'noti',self.registration.scope).href;
-  const jobs=[self.registration.showNotification(d.title||'Haworthia Club',{body:d.body||'',icon:'${req.B}/static/icon-192.png',badge:'${req.B}/static/icon-192.png',tag:d.tag||undefined,data:{url}})];
+  const jobs=[self.registration.showNotification(d.title||'Haworthia Club',{body:d.body||'',icon:'${req.B}/static/icon-app-192.png',badge:'${req.B}/static/icon-badge-96.png',tag:d.tag||undefined,data:{url}})];
   if(typeof d.badge==='number'&&self.navigator&&self.navigator.setAppBadge){jobs.push((d.badge?self.navigator.setAppBadge(d.badge):self.navigator.clearAppBadge()).catch(()=>{}));}
   e.waitUntil(Promise.all(jobs));
 });

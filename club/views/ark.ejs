@@ -49,7 +49,7 @@
 <div class="sec"><h2>🛡 <%= t('방주 등재 품종') %></h2><small><%= t('{n}종', { n: official.length }) %></small><a class="r" href="<%= B %>/dex"><%= t('도감 →') %></a></div>
 <div class="hot" style="padding-top:4px">
   <% official.forEach(function (o) { %>
-  <a href="<%= B %>/t/<%= encodeURIComponent(o.key) %>"><div class="ring pin"><% if (o.thumb) { %><img src="<%= B %>/media/<%= o.thumb %>" alt=""><% } else { %><span>📷</span><% } %></div><small><%= o.name %></small></a>
+  <a href="<%= B %>/t/<%= encodeURIComponent(o.key) %>"><div class="ring pin"><% if (o.thumb) { %><img src="<%= B %>/media/<%= o.thumb %>" alt=""><% } else if (o.photo) { %><img src="<%= o.photo %>" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'📷'}))"><% } else { %><span>📷</span><% } %></div><small><%= o.name %></small></a>
   <% }); %>
 </div>
 <% } %>
