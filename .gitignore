@@ -7,3 +7,9 @@ _test_render.js
 _preview_certificate.html
 _preview_register.html
 _sample_photo.svg
+
+photos_local/
+club_data/
+backups/
+gallery_pending.json
+sheet_pending.json
