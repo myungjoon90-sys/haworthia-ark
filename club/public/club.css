@@ -653,3 +653,32 @@ html.evpop-on{overflow:hidden}
 .etags .chip{display:inline-flex;align-items:center;gap:4px;padding:5px 6px 5px 10px;border-radius:16px;background:#EEF3EA;color:#1F4129;font-size:13px;font-weight:700}
 .etags .chip button{width:22px;height:22px;border-radius:50%;border:0;background:rgba(31,65,41,.12);color:#1F4129;font-size:11px;cursor:pointer}
 .etags .add{margin-left:auto;padding:6px 10px;border-radius:16px;border:1px dashed #B9B29A;background:#fff;color:#5b5440;font-size:12.5px;cursor:pointer}
+
+/* v35.3 (2026-12-07 사장님: 「제목과 id가 밑의 게시글인지 위인지 모르겠어, 쉽게 구분」 · 시안 A 카드 상자)
+   사진 + 태그·좋아요 + 닉네임을 흰 상자 하나로 묶음 · 다른 곳의 .pin(고정 표시)과 안 겹치게 .masonry 안에서만 */
+.masonry{column-gap:12px}
+.masonry.mjs{gap:12px}
+.masonry .mcol{gap:14px}
+.masonry .pin{background:var(--card);border:1px solid #E6E0CF;border-radius:16px;padding:6px 6px 9px;box-shadow:0 1px 4px rgba(40,50,30,.07);margin-bottom:14px}
+.masonry.mjs .pin{margin:0}
+.masonry .pin .pim{border-radius:11px}
+.masonry .pin .ptxt{border:0;background:#FAF8F2;border-radius:11px}
+.masonry .pin .pmeta{padding:8px 4px 0}
+.masonry .pin .puser{padding:4px 4px 0}
+
+/* v35.4 글 화면 윗글·아랫글 */
+.pnav{display:flex;gap:8px;margin:12px 0 6px}
+.pnav>*{flex:1;min-width:0;background:var(--card);border:1px solid #E6E0CF;border-radius:14px;padding:8px 9px;color:var(--ink);text-decoration:none;box-shadow:0 1px 4px rgba(40,50,30,.07)}
+.pnav .off{opacity:.55;box-shadow:none}
+.pnav .ar{display:block;font-size:12.5px;font-weight:800;color:var(--green2);margin-bottom:6px}
+.pnav .next{text-align:right}
+.pnav .bx{display:flex;gap:8px;align-items:center;min-height:46px}
+.pnav .next .bx{flex-direction:row-reverse}
+.pnav img{width:46px;height:46px;border-radius:9px;object-fit:cover;flex-shrink:0;background:#E9E5D8}
+.pnav .bx>span{min-width:0}
+.pnav b{display:block;font-size:13px;color:var(--green2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pnav small{font-size:11px;color:var(--sub)}
+.pnav a:active{transform:scale(.98)}
+
+/* v35.5 카드: 닉네임 밑 설명 한 줄 */
+.pin .pdesc{display:block;padding:3px 4px 0;font-size:12px;line-height:1.45;color:#4F5848;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none}

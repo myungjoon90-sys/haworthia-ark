@@ -67,8 +67,17 @@
     <button type="submit"><%= t('등록') %></button>
   </form>
 </section>
+<%# v35.4 윗글·아랫글 (들어온 목록 순서 그대로) %>
+<% if (nav && (nav.prev || nav.next)) { var NQ = '?from=' + encodeURIComponent(nav.from || ''); %>
+<nav class="pnav" aria-label="<%= t('윗글·아랫글') %>">
+  <% [['prev', nav.prev, '‹ ' + t('윗글'), t('맨 위 글입니다')], ['next', nav.next, t('아랫글') + ' ›', t('마지막 글입니다')]].forEach(function (z) { var x = z[1]; var ph = x && x.photos[0]; %>
+  <% if (x) { %><a class="<%= z[0] %>" href="<%= B %>/p/<%= x.id %><%= NQ %>" rel="<%= z[0] %>"><span class="ar"><%= z[2] %></span><span class="bx"><% if (ph) { %><img src="<%= B %>/media/<%= ph.thumb %>" alt="" loading="lazy"><% } %><span><b><%= x.tags.length ? x.tags.slice(0, 2).map(function (g) { return '#' + T.tagWord(g.label); }).join(' ') : String(x.body || '').replace(/\s+/g, ' ').slice(0, 24) %></b><small><%= x.user.nick %> · <%= ago(x.created_at) %></small></span></span></a>
+  <% } else { %><span class="<%= z[0] %> off"><span class="ar"><%= z[2] %></span><span class="bx"><small><%= z[3] %></small></span></span><% } %>
+  <% }); %>
+</nav>
+<% } %>
 <% if (moreList.length) { %>
 <div class="sec"><h2><%= t('#{tag} 사진 더 보기', { tag: T.tagWord(moreTag.label) }) %></h2><a class="r" href="<%= B %>/t/<%= encodeURIComponent(moreTag.key) %>"><%= t('전체 →') %></a></div>
-<div class="masonry" id="morelist"><% moreList.forEach(function (x) { %><%- include('_pin', { c: x }) %><% }); %></div>
+<div class="masonry" id="morelist"><% moreList.forEach(function (x) { %><%- include('_pin', { c: x, navFrom: 't:' + moreTag.key + ':new' }) %><% }); %></div>
 <% } %>
 <%- include('_foot', { tab: '' }) %>

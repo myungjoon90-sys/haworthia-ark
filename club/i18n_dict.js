@@ -2556,5 +2556,30 @@ module.exports = {
   "Too many comments in a short time. Please try again tomorrow.",
   "短时间内发表了太多评论。请明天再试。",
   "短時間內發表了太多留言。請明天再試。"
+ ],
+ "윗글": [
+  "Previous",
+  "上一篇",
+  "上一篇"
+ ],
+ "아랫글": [
+  "Next",
+  "下一篇",
+  "下一篇"
+ ],
+ "윗글·아랫글": [
+  "Previous / next post",
+  "上一篇·下一篇",
+  "上一篇·下一篇"
+ ],
+ "맨 위 글입니다": [
+  "This is the first post",
+  "这是第一篇",
+  "這是第一篇"
+ ],
+ "마지막 글입니다": [
+  "This is the last post",
+  "这是最后一篇",
+  "這是最後一篇"
  ]
 };

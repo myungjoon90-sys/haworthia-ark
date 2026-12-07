@@ -23,7 +23,7 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-17';  // v34.9 대표 사진·태그 칸 (v34.8 club-16)  // v34.8 글쓰기 자동완성 바뀜 (v34.6 club-15) 활동왕 안내 창 — 폰이 새 css 를 받도록
+const VERSION = 'club-20';  // v35.5 카드 설명 한 줄 (v35.4 club-19)
 // (예전) const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----
@@ -591,6 +591,7 @@ function mountClub(app, deps) {
     else rows = q(`SELECT p.id FROM posts p ${J} WHERE ${VISIBLE}${W} ORDER BY p.id DESC LIMIT ? OFFSET ?`).all(...jp, PIN_PER + 1, pg * PIN_PER);
     const more = rows.length > PIN_PER;
     const list = cards(rows.slice(0, PIN_PER).map((x) => x.id), req.user);
+    res.locals.navFrom = ['f', sort, tk, sp].join(':');   // v35.4 윗글·아랫글: 피드 순서
     const qs = (o) => '?' + Object.entries(Object.assign({ sort, t: tk, s: sp }, o)).filter(([k, v]) => v !== '' && v != null && !(k === 'sort' && v === 'new')).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
     const next = `${req.B}/${qs({ page: pg + 1, frag: 1 })}`;
     if (req.query.frag) return page(res, '_pins', { list, more, next, target: 'feedlist' });
@@ -618,6 +619,63 @@ function mountClub(app, deps) {
       viewSeen.add(k);
       q('UPDATE posts SET views=views+1 WHERE id=?').run(p.id);
     } catch (e) { /* 조회수는 실패해도 화면은 그대로 */ }
+  }
+
+  // v35.4 (2026-12-07 사장님: 「글에 들어가 댓글 쓰고 아래 글, 윗글 이런 식으로 정주행」 · 시안 A · 들어온 목록 그대로)
+  //  from = f:<정렬>:<태그>:<종> (피드) · t:<태그>:<정렬> (태그 화면·글 아래 더 보기) · u:<회원번호> (온실) — 없거나 이상하면 피드 최신순
+  function navIds(from, req) {
+    const parts = String(from || '').split(':');
+    const s = since30(), LIM = 1000;
+    try {
+      if (parts[0] === 'u') {
+        const uid = parseInt(parts[1], 10); if (!uid) return null;
+        const own = req.user && req.user.id === uid;
+        return q(`SELECT p.id FROM posts p WHERE p.user_id=? AND p.deleted=0 ${own || req.isAdmin ? '' : 'AND p.hidden=0'} ORDER BY p.id DESC LIMIT ?`).all(uid, LIM).map((x) => x.id);
+      }
+      if (parts[0] === 't') {
+        const key = resolveTag(T.tagKey(parts[1] || '')); if (!key) return null;
+        return (parts[2] === 'hot'
+          ? q(`SELECT p.id, ${SCORE_SQL} sc FROM posts p JOIN post_tags pt ON pt.post_id=p.id WHERE pt.tag_key=? AND ${VISIBLE} ORDER BY sc DESC, p.id DESC LIMIT ?`).all(s, s, key, LIM)
+          : q(`SELECT p.id FROM posts p JOIN post_tags pt ON pt.post_id=p.id WHERE pt.tag_key=? AND ${VISIBLE} ORDER BY p.id DESC LIMIT ?`).all(key, LIM)).map((x) => x.id);
+      }
+      if (parts[0] === 'f') {
+        const sort = ['new', 'hot', 'cert', 'follow'].includes(parts[1]) ? parts[1] : 'new';
+        const tk = parts[2] ? resolveTag(T.tagKey(parts[2])) : '';
+        const spList = speciesList(), sq = String(parts[3] || '');
+        const sp = sq === 'etc' ? 'etc' : (spList.find((x) => String(x.id) === sq) ? parseInt(sq, 10) : '');
+        const J = tk ? 'JOIN post_tags pt ON pt.post_id=p.id AND pt.tag_key=?' : '';
+        const jp = tk ? [tk] : [];
+        let W = '';
+        if (sp === 'etc') W = ' AND p.species IS NULL';
+        else if (sp) { W = ' AND p.species=?'; jp.push(sp); }
+        let rows;
+        if (sort === 'hot') rows = q(`SELECT p.id, ${SCORE_SQL} sc FROM posts p ${J} WHERE ${VISIBLE}${W} ORDER BY sc DESC, p.id DESC LIMIT ?`).all(s, s, ...jp, LIM);
+        else if (sort === 'follow') rows = req.user ? q(`SELECT p.id FROM posts p ${J} WHERE ${VISIBLE}${W} AND p.user_id IN (SELECT followee_id FROM follows WHERE follower_id=?) ORDER BY p.id DESC LIMIT ?`).all(...jp, req.user.id, LIM) : [];
+        else if (sort === 'cert') rows = q(`SELECT p.id FROM posts p ${J} JOIN plants pl ON pl.id=p.plant_id WHERE ${VISIBLE}${W} AND pl.cert_status='ok' AND pl.deleted=0 ORDER BY p.id DESC LIMIT ?`).all(...jp, LIM);
+        else rows = q(`SELECT p.id FROM posts p ${J} WHERE ${VISIBLE}${W} ORDER BY p.id DESC LIMIT ?`).all(...jp, LIM);
+        return rows.map((x) => x.id);
+      }
+    } catch (e) { console.warn('[club] 윗글·아랫글 목록 실패:', e.message); }
+    return null;
+  }
+  function postNav(id, from, req) {
+    const blk = blockedIds(req.user && req.user.id);
+    let ids = navIds(from, req);
+    let ctx = from;
+    if (!ids || ids.indexOf(id) < 0) {   // 들어온 목록에 없으면 피드 최신순
+      ctx = 'f:new::';
+      const newer = q(`SELECT p.id, p.user_id FROM posts p WHERE ${VISIBLE} AND p.id>? ORDER BY p.id ASC LIMIT 30`).all(id).filter((x) => !blk.has(x.user_id));
+      const older = q(`SELECT p.id, p.user_id FROM posts p WHERE ${VISIBLE} AND p.id<? ORDER BY p.id DESC LIMIT 30`).all(id).filter((x) => !blk.has(x.user_id));
+      const pick = (a) => (a[0] ? cards([a[0].id], req.user)[0] : null);
+      return { prev: pick(newer), next: pick(older), from: ctx };
+    }
+    if (blk.size) {
+      const owner = new Map(q(`SELECT id, user_id FROM posts WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids).map((x) => [x.id, x.user_id]));
+      ids = ids.filter((x) => x === id || !blk.has(owner.get(x)));
+    }
+    const i = ids.indexOf(id);
+    const one = (x) => (x ? cards([x], req.user)[0] || null : null);
+    return { prev: one(ids[i - 1]), next: one(ids[i + 1]), from: ctx };
   }
 
   r.get('/p/:id', async (req, res) => {
@@ -651,7 +709,9 @@ function mountClub(app, deps) {
       return { key: tg.key, label: tg.label, entries, cur: entries.findIndex((e) => e.id === id) };
     }).filter((d) => d.entries.length >= 2 && d.cur >= 0).sort((a, b) => b.entries.length - a.entries.length).slice(0, 2) : [];
     const followingAuthor = !!(req.user && q('SELECT 1 FROM follows WHERE follower_id=? AND followee_id=?').get(req.user.id, p.user_id));
-    page(res, 'post', { c, cmts, pins, moreTag, moreList, diaries, followingAuthor, spList: speciesList(), ogImage: c.photos[0] ? `${base}${req.B}/media/${c.photos[0].file}` : '',
+    const nav = postNav(id, req.query.from, req);
+    res.locals.navFrom = nav.from;   // 윗글·아랫글로 넘어가도 같은 목록 순서 그대로
+    page(res, 'post', { c, cmts, pins, moreTag, moreList, diaries, followingAuthor, nav, spList: speciesList(), ogImage: c.photos[0] ? `${base}${req.B}/media/${c.photos[0].file}` : '',
       title: req.t('{nick}님의 사진', { nick: c.user.nick }), rawTitle: true });
   });
 
@@ -701,6 +761,7 @@ function mountClub(app, deps) {
       : q(`SELECT p.id FROM posts p JOIN post_tags pt ON pt.post_id=p.id WHERE pt.tag_key=? AND ${VISIBLE} ORDER BY p.id DESC LIMIT ? OFFSET ?`).all(key, 30 + 1, pg * 30);
     const more = rows.length > 30;
     const list = cards(rows.slice(0, 30).map((x) => x.id), req.user);
+    res.locals.navFrom = ['t', key, sort].join(':');   // v35.4 윗글·아랫글: 이 태그 안 순서
     const rep = tagRep(key);
     const repCard = rep ? cards([rep.id], req.user)[0] : null;
     const official = ark.official.get(key) || null;
@@ -759,6 +820,7 @@ function mountClub(app, deps) {
                       FROM plants pl WHERE pl.user_id=? AND pl.deleted=0 ORDER BY (pl.cert_status='ok') DESC, last_at DESC, pl.id DESC`).all(u.id);
     const pg = Math.max(0, parseInt(req.query.page, 10) || 0);
     const rows = q(`SELECT p.id FROM posts p WHERE p.user_id=? AND p.deleted=0 ${own || req.isAdmin ? '' : 'AND p.hidden=0'} ORDER BY p.id DESC LIMIT ? OFFSET ?`).all(u.id, 31, pg * 30);
+    res.locals.navFrom = 'u:' + u.id;   // v35.4 윗글·아랫글: 이 회원 글 순서
     const list = cards(rows.slice(0, 30).map((x) => x.id), req.user);
     const more = rows.length > 30;
     const next = `${req.B}/u/${encodeURIComponent(u.nick)}?page=${pg + 1}&frag=1`;
