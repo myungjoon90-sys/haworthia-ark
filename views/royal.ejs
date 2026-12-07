@@ -38,7 +38,16 @@
     .alert.ok { background:rgba(212,175,55,0.12); border:1px solid rgba(212,175,55,0.5); color:var(--gold-soft); }
     .alert.ok b { color:#fff; }
     .foot { text-align:center; font-size:11px; color:var(--gold-soft); opacity:0.55; margin-top:22px; line-height:1.8; }
-  </style>
+      /* v33.9 예시 사진 · 등록 뒤 버튼 */
+    .pex { display:flex; gap:12px; align-items:center; margin-top:10px; padding:10px; border:1px dashed rgba(212,175,55,0.45); border-radius:12px; background:rgba(0,0,0,0.18); }
+    .pex img { width:110px; height:auto; border-radius:8px; display:block; border:1px solid rgba(212,175,55,0.35); }
+    .pex-t { display:flex; flex-direction:column; gap:4px; font-size:12.5px; color:#e9e1c6; line-height:1.5; }
+    .pex-t b { color:#fff; }
+    .pex-t > b:first-child { color:var(--gold-soft); font-size:13px; margin-bottom:2px; }
+    .after { display:flex; flex-direction:column; gap:9px; margin:16px 0 8px; }
+    .abtn { display:block; text-align:center; padding:13px 14px; border-radius:12px; border:1px solid rgba(212,175,55,0.55); color:var(--gold-soft); text-decoration:none; font-size:14.5px; font-weight:700; background:rgba(0,0,0,0.2); }
+    .abtn.main { background:linear-gradient(180deg,#E6C75A,#D4AF37); color:#10220f; border-color:#D4AF37; }
+</style>
 </head>
 <body>
   <div class="wrap">
@@ -85,6 +94,15 @@
     </div>
     <% } %>
 
+    <% if (result) { %>
+    <%# v33.9 (2026-12-07 사장님): 등록 뒤 나갈 길 — 추가 등록 · 방주 메인 %>
+    <div class="after">
+      <a class="abtn main" href="/royal">➕ 다른 넘버 추가 등록하기</a>
+      <a class="abtn" href="/about">방주 메인으로</a>
+      <a class="abtn" href="/list">방주 갤러리 보기</a>
+    </div>
+    <% } %>
+
     <% if (!result) { %>
     <div class="panel">
       <form method="post" action="/royal" enctype="multipart/form-data" id="royalForm">
@@ -107,6 +125,16 @@
           <label class="pbtn">📷 바로 촬영<input type="file" id="rPhotoCam" accept="image/*" capture="environment" style="display:none;" /></label>
         </div>
         <div id="rPhotoName" class="hint" style="margin-top:6px;">개체와 라벨(넘버)이 함께 나오도록 찍어 주세요. 실물 확인용입니다.</div>
+        <%# v33.9 (2026-12-07 사장님): 이렇게 찍어 주세요 — 예시 사진 %>
+        <div class="pex">
+          <a href="/img/royal-photo-example.jpg" target="_blank" rel="noopener"><img src="/img/royal-photo-example.jpg" alt="예시: 넘버 라벨과 개체가 한 장에 나온 사진" loading="lazy" /></a>
+          <div class="pex-t">
+            <b>📸 이렇게 찍어 주세요 (예시)</b>
+            <span>✔ 넘버가 적힌 <b>라벨</b>과 <b>개체</b>가 한 장에</span>
+            <span>✔ 라벨의 넘버 글씨가 읽히도록 가까이</span>
+            <span>✔ 위에서 내려다보며 밝은 곳에서</span>
+          </div>
+        </div>
 
         <div class="agree">
           <input type="checkbox" name="agree" id="agree" />
@@ -130,15 +158,35 @@
     var rf = document.getElementById('rPhotoFile');
     var rc = document.getElementById('rPhotoCam');
     var rn = document.getElementById('rPhotoName');
-    if (rf) {
-      rf.addEventListener('change', function () { if (rf.files.length) rn.textContent = '✔ ' + rf.files[0].name; });
-      rc.addEventListener('change', function () {
-        if (rc.files.length) {
-          var dt = new DataTransfer(); dt.items.add(rc.files[0]); rf.files = dt.files;
-          rn.textContent = '✔ 촬영한 사진 1장';
-        }
+    // v33.9 (2026-12-07): 폰 원본 사진(4000px · 3MB 안팎)을 올리기 전에 긴 변 2000px JPEG 로 줄임 — 라벨 글씨는 충분히 읽히고 용량은 1/5 안팎.
+    //  못 줄이는 사진(아이폰 HEIC 등)은 원본 그대로 보냄
+    function shrinkImg(file) {
+      return new Promise(function (ok) {
+        if (!file || !/^image\/(jpe?g|png|webp)$/i.test(file.type || '') || file.size < 900 * 1024) return ok(file);
+        var url = URL.createObjectURL(file), im = new Image();
+        im.onload = function () {
+          var M = 2000, w = im.naturalWidth, h = im.naturalHeight, s = Math.min(1, M / Math.max(w, h));
+          var c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+          c.toBlob(function (b) { ok(b && b.size < file.size ? new File([b], (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }) : file); }, 'image/jpeg', 0.88);
+        };
+        im.onerror = function () { URL.revokeObjectURL(url); ok(file); };
+        im.src = url;
       });
+    }
+    var busy = false;
+    function take(file, label) {
+      busy = true; rn.textContent = '사진 준비 중…';
+      shrinkImg(file).then(function (f) {
+        try { var dt = new DataTransfer(); dt.items.add(f); rf.files = dt.files; } catch (x) {}
+        busy = false; rn.textContent = '✔ ' + label;
+      }, function () { busy = false; rn.textContent = '✔ ' + label; });
+    }
+    if (rf) {
+      rf.addEventListener('change', function () { if (rf.files.length) take(rf.files[0], rf.files[0].name); });
+      rc.addEventListener('change', function () { if (rc.files.length) take(rc.files[0], '촬영한 사진 1장'); });
       document.getElementById('royalForm').addEventListener('submit', function (e) {
+        if (busy) { e.preventDefault(); alert('사진을 준비하는 중입니다. 잠시 뒤 다시 눌러 주세요.'); return; }
         if (!rf.files.length) { e.preventDefault(); alert('개체와 라벨이 함께 나온 사진을 올려 주세요.'); }
       });
     }

@@ -116,7 +116,25 @@ app.use(express.urlencoded({ extended: true, limit: '3mb' }));
 const CLUB_HOME = String(process.env.CLUB_URL || '/club').replace(/\/$/, '');
 app.use((req, res, next) => { res.locals.CLUB_HOME = CLUB_HOME; next(); });
 app.use(express.static(path.join(__dirname, 'public')));
-app.use('/photos', express.static(PHOTO_DIR));
+// v33.9 (2026-12-07 사장님): 문자로 온 사진 주소를 폰에서 누르면 원본(예: 4000×3000, 3MB)이 그대로 열려 보기 힘듦
+//  → 브라우저가 「페이지」로 열 때만(Sec-Fetch-Dest: document) 화면에 맞춘 보기 화면을 줌.
+//    <img> 로 불러오거나 카톡 미리보기처럼 그림으로 가져갈 때는 원래 사진 그대로. ?raw=1 이면 언제나 원본.
+app.get('/photos/:file', (req, res, next) => {
+  if (req.query.raw) return next();
+  const dest = String(req.get('sec-fetch-dest') || '').toLowerCase();
+  const page = dest ? dest === 'document' : /^text\/html/i.test(String(req.get('accept') || ''));
+  if (!page) return next();
+  const f = path.basename(String(req.params.file || ''));
+  if (!/\.(jpe?g|png|webp|gif)$/i.test(f) || !fs.existsSync(path.join(PHOTO_DIR, f))) return next();
+  const src = '/photos/' + encodeURIComponent(f) + '?raw=1';
+  const abs = (BASE_URL || `${req.protocol}://${req.get('host')}`) + src;
+  res.set('Vary', 'Sec-Fetch-Dest, Accept');
+  res.set('Cache-Control', 'no-cache');
+  res.type('html').send(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>사진 · ARK PROJECT</title><meta property="og:image" content="${abs}"><meta name="robots" content="noindex">
+<style>html,body{margin:0;height:100%;background:#0b0f0c}.w{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}img{display:block;max-width:100vw;max-height:100vh;max-height:100dvh;object-fit:contain}.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;justify-content:center;align-items:center;padding:12px 10px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.75));font:13px -apple-system,'Malgun Gothic',sans-serif;color:#cfc6a6}.bar a{color:#E8D9A0;border:1px solid rgba(212,175,55,.55);border-radius:999px;padding:7px 14px;text-decoration:none;background:rgba(0,0,0,.45)}</style></head>
+<body><div class="w"><img src="${src}" alt="사진"></div><div class="bar"><span>두 손가락으로 벌리면 확대</span><a href="${src}">원본 보기</a></div></body></html>`);
+});
+app.use('/photos', express.static(PHOTO_DIR, { setHeaders: (res) => res.set('Vary', 'Sec-Fetch-Dest, Accept') }));
 app.use(
   session({
     secret: process.env.SESSION_SECRET || 'jiyang-ark-secret',
