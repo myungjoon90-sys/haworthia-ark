@@ -1,6 +1,6 @@
 <%- include('_head') %>
 <div class="dhero">
-  <a class="who" href="<%= B %>/u/<%= encodeURIComponent(u.nick) %>"><span class="ava"><%= u.nick.slice(0,1) %></span><span><b><%= u.nick %></b><%- include('_badges', { u: u }) %></span></a>
+  <a class="who" href="<%= B %>/u/<%= encodeURIComponent(u.nick) %>"><span class="ava<%= AVC(u.id) %>"><%- AVI(u.id, u.nick) %></span><span><b><%= u.nick %></b><%- include('_badges', { u: u }) %></span></a>
   <h1>🌱 <a href="<%= B %>/t/<%= encodeURIComponent(key) %>">#<%= word %></a> <%= t('성장일기') %></h1>
   <div class="dstat">
     <div><b><%= total %></b><small><%= t('기록') %></small></div>

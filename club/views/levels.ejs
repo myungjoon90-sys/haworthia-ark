@@ -8,6 +8,8 @@
     <small><%= tr.posts ? t('게시물 {p}개 이상 + 댓글 {c}개 이상', { p: tr.posts, c: tr.comments }) : t('가입하면 바로') %></small></div>
 </div>
 <% }); %>
+<%# v36.0 🌱 브리더 안내 (방주 갤러리 작출자) %>
+<div class="lv staffl <%= me && me.breeder ? 'me' : '' %>"><span class="i"><%= BREEDER.icon %></span><div><b><%= t(BREEDER.name) %></b><% if (me && me.breeder) { %> <span class="chip on" style="padding:2px 8px;font-size:11px"><%= t('지금 내 등급') %></span><% } %><small><%= t('공식 품종 갤러리에 품종이 1개 이상 등재된 작출자에게 붙습니다 · 활동 등급과 함께 보입니다') %></small></div></div>
 <div class="box">
   <h3><%= t('집계 기준') %></h3>
   <p>· <%= t('게시물: 내가 등록한 게시물 (삭제한 게시물, 운영자가 숨긴 게시물은 제외)') %><br>

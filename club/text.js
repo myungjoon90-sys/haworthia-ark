@@ -108,7 +108,7 @@ function checkNick(n) {
   const s = String(n || '').normalize('NFC').trim();
   if (s.length < 2 || s.length > 16) return { error: '닉네임은 2~16자로 입력해 주세요.' };
   if (!/^[\p{L}\p{N}_.]+$/u.test(s)) return { error: '닉네임에는 문자·숫자·_ . 만 사용할 수 있습니다. (띄어쓰기 불가)' };
-  if (/^(admin|관리자|운영자|지양|jiyang|방주|ark)/i.test(s)) return { error: '운영자로 오해될 수 있는 닉네임은 사용할 수 없습니다.' };
+  if (/^(admin|관리자|운영자|지양|jiyang|방주|ark)/i.test(s) || /^(브리더|breeder)$/i.test(s)) return { error: '운영자로 오해될 수 있는 닉네임은 사용할 수 없습니다.' };  // v35.9 「브리더」 = 운영 계정 표시 이름
   return { nick: s, key: s.toLowerCase() };
 }
 
@@ -145,4 +145,101 @@ function nearlySame(a, b) {
   return diff + (la.length - i) + (lb.length - j) <= 1;
 }
 
-module.exports = { tagKey, tagWord, parseTags, hashSpans, setKnown, renderBody, esc, digits, normPhone, maskPhone, maskName, checkNick, timeAgo, ymd, nearlySame };
+
+// =============================================================
+// v36.0 게시판 글 꾸미기 (사장님: 「글씨 크기, 볼드체 등을 수정할 수 있게」 → A안 쓰는 사람이 꾸미기)
+//  편집 칸(contenteditable)이 만든 HTML 에서 허용한 것만 남긴다 — 나머지 태그·속성·스크립트는 전부 버림 (글자는 남김)
+//  남기는 것: b i u s br p · span.fs-s/fs-l/fs-xl (크기) · span.fc-* (색 6가지)
+// =============================================================
+const RICH_COLORS = { red: [210, 59, 47], orange: [217, 130, 43], green: [44, 110, 73], blue: [44, 95, 136], purple: [122, 78, 154], gray: [138, 132, 112] };
+const RICH_CLASS = /^(fs-(s|l|xl)|fc-(red|orange|green|blue|purple|gray))$/;
+function richColor(v) {
+  v = String(v || '').trim().toLowerCase(); let c = null, m;
+  if ((m = /^#([0-9a-f]{3})$/.exec(v))) c = m[1].split('').map((x) => parseInt(x + x, 16));
+  else if ((m = /^#([0-9a-f]{6})$/.exec(v))) c = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+  else if ((m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(v))) c = [m[1], m[2], m[3]].map(Number);
+  if (!c) return '';
+  let best = '', bd = 1e9;
+  for (const [k, x] of Object.entries(RICH_COLORS)) { const d = (x[0] - c[0]) ** 2 + (x[1] - c[1]) ** 2 + (x[2] - c[2]) ** 2; if (d < bd) { bd = d; best = k; } }
+  return bd <= 2500 ? 'fc-' + best : '';
+}
+function richSize(v, isFont) {
+  v = String(v || '').trim().toLowerCase();
+  if (isFont) { const n = parseInt(v, 10); if (!(n >= 1 && n <= 7)) return ''; return n <= 2 ? 'fs-s' : n === 3 ? '' : n <= 5 ? 'fs-l' : 'fs-xl'; }
+  if (/^(xx?-small|small|smaller)$/.test(v)) return 'fs-s';
+  if (/^(large|larger)$/.test(v)) return 'fs-l';
+  if (/^(x{1,3}-large)$/.test(v)) return 'fs-xl';
+  const m = /^([\d.]+)(px|em|rem|pt)?$/.exec(v); if (!m) return '';
+  let px = parseFloat(m[1]); if (m[2] === 'em' || m[2] === 'rem') px *= 15; if (m[2] === 'pt') px *= 4 / 3;
+  return px <= 13.5 ? 'fs-s' : px < 17 ? '' : px < 22 ? 'fs-l' : 'fs-xl';
+}
+function decodeEnt(t) {
+  return String(t).replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp|#39);/gi, (all, e) => {
+    const l = e.toLowerCase();
+    if (l === 'amp') return '&'; if (l === 'lt') return '<'; if (l === 'gt') return '>'; if (l === 'quot') return '"'; if (l === 'apos' || l === '#39') return "'"; if (l === 'nbsp') return ' ';
+    const n = l[1] === 'x' ? parseInt(l.slice(2), 16) : parseInt(l.slice(1), 10);
+    return n > 0 && n < 0x110000 && !(n >= 0xD800 && n <= 0xDFFF) ? String.fromCodePoint(n) : '';
+  });
+}
+function cleanRich(input, maxLen) {
+  const src = String(input || '').slice(0, 60000);
+  const out = []; const stack = []; let text = ''; let skip = 0;
+  const SIMPLE = { b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', ins: 'u', s: 's', strike: 's', del: 's' };
+  const BLOCK = { p: 1, div: 1, li: 1, h1: 1, h2: 1, h3: 1, h4: 1, blockquote: 1 };
+  const DROP = /^(script|style|iframe|object|embed|noscript|template|head|title|svg|math|textarea|select)$/;
+  const attr = (a, name) => { const m = new RegExp('(?:^|\\s)' + name + '\\s*=\\s*("([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i').exec(a); return m ? decodeEnt(m[2] != null ? m[2] : m[3] != null ? m[3] : m[4]) : null; };
+  const re = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>|([^<]+)|</g; let m;
+  const openBlock = () => stack.filter((x) => x.block).length;
+  while ((m = re.exec(src))) {
+    if (m[0].startsWith('<!--')) continue;
+    if (m[4] != null || m[0] === '<') {
+      if (skip) continue;
+      const t = decodeEnt(m[4] != null ? m[4] : '<');
+      out.push(esc(t)); text += t; continue;
+    }
+    const close = m[1] === '/'; const tag = m[2].toLowerCase(); const a = m[3] || '';
+    if (DROP.test(tag)) { if (!/\/\s*$/.test(a)) skip += close ? -1 : 1; if (skip < 0) skip = 0; continue; }
+    if (skip) continue;
+    if (tag === 'br') { out.push('<br>'); text += '\n'; continue; }
+    if (!close) {
+      const outs = [];
+      if (BLOCK[tag]) { if (stack.length > 40) continue; if (openBlock()) { /* 블록 안 블록 → 줄바꿈만 */ } else outs.push('p'); }
+      if (SIMPLE[tag]) outs.push(SIMPLE[tag]);
+      if (tag === 'font') { const sz = richSize(attr(a, 'size'), true); if (sz) outs.push('span.' + sz); const col = richColor(attr(a, 'color')); if (col) outs.push('span.' + col); }
+      if (tag === 'span' || tag === 'font' || BLOCK[tag] || SIMPLE[tag]) {
+        const cls = String(attr(a, 'class') || '').split(/\s+/).filter((c) => RICH_CLASS.test(c));
+        for (const c of cls) outs.push('span.' + c);
+        const st = String(attr(a, 'style') || '');
+        const get = (k) => { const x = new RegExp('(?:^|;)\\s*' + k + '\\s*:\\s*([^;]+)', 'i').exec(st); return x ? x[1].trim() : ''; };
+        const fw = get('font-weight'); if (/bold|[6-9]00/.test(fw) && !outs.includes('b')) outs.push('b');
+        if (/italic/i.test(get('font-style')) && !outs.includes('i')) outs.push('i');
+        const td = get('text-decoration') + ' ' + get('text-decoration-line');
+        if (/underline/i.test(td) && !outs.includes('u')) outs.push('u');
+        if (/line-through/i.test(td) && !outs.includes('s')) outs.push('s');
+        const col = richColor(get('color')); if (col && !outs.includes('span.' + col)) outs.push('span.' + col);
+        const sz = richSize(get('font-size'), false); if (sz && !outs.includes('span.' + sz)) outs.push('span.' + sz);
+      }
+      if (stack.length > 60) continue;
+      for (const o of outs) out.push(o.startsWith('span.') ? '<span class="' + o.slice(5) + '">' : '<' + o + '>');
+      stack.push({ tag, outs, block: outs.includes('p') });
+      if (BLOCK[tag] && !outs.includes('p') && text && !text.endsWith('\n')) { out.push('<br>'); text += '\n'; }
+    } else {
+      let k = stack.length - 1; while (k >= 0 && stack[k].tag !== tag) k--;
+      if (k < 0) continue;
+      while (stack.length > k) {
+        const x = stack.pop();
+        for (const o of x.outs.slice().reverse()) out.push(o.startsWith('span.') ? '</span>' : '</' + o + '>');
+        if (x.block && !text.endsWith('\n')) text += '\n';
+      }
+    }
+  }
+  while (stack.length) { const x = stack.pop(); for (const o of x.outs.slice().reverse()) out.push(o.startsWith('span.') ? '</span>' : '</' + o + '>'); }
+  let html = out.join('').replace(/<(b|i|u|s|span class="[^"]*")><\/(b|i|u|s|span)>/g, '');
+  text = text.replace(/\u00a0/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  const lim = maxLen || 2000;
+  if (text.length > lim) return { html: '', text: text.slice(0, lim), tooLong: true };
+  if (!/<(b|i|u|s|span)\b/.test(html)) html = '';   // 꾸밈이 하나도 없으면 그냥 글자로 저장
+  return { html, text };
+}
+
+module.exports = { cleanRich, tagKey, tagWord, parseTags, hashSpans, setKnown, renderBody, esc, digits, normPhone, maskPhone, maskName, checkNick, timeAgo, ymd, nearlySame };

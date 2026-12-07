@@ -6,7 +6,7 @@
   <a class="ptxt" href="<%= B %>/p/<%= c.id %><%= NF %>"><%= String(c.body || '').slice(0, 110) %></a>
   <% } %>
   <div class="pmeta"><span class="pintags"><% c.tags.slice(0, 2).forEach(function (x) { %><a href="<%= B %>/t/<%= encodeURIComponent(x.key) %>">#<%= T.tagWord(x.label) %></a><% }); %><% if (!c.tags.length && c.plant) { %><span style="color:var(--sub)">🌱 <%= c.plant.name %></span><% } %></span><a class="phrt <%= c.liked ? 'on' : '' %>" href="<%= B %>/p/<%= c.id %><%= NF %>"><%= c.liked ? '♥' : '♡' %> <%= c.likes %></a></div>
-  <a class="puser" href="<%= B %>/u/<%= encodeURIComponent(c.user.nick) %>"><span class="ava s"><%= String(c.user.nick).slice(0,1) %></span><span class="nm"><%= c.user.nick %></span><% if (c.comments) { %><span class="cm">💬 <%= c.comments %></span><% } %></a>
+  <a class="puser" href="<%= B %>/u/<%= encodeURIComponent(c.user.nick) %>"><span class="ava s<%= AVC(c.user.id) %>"><%- AVI(c.user.id, c.user.nick) %></span><span class="nm"><%= c.user.nick %></span><% if (c.user.breeder) { %><span class="pstf" title="<%= t(c.user.breeder.name) %>"><%= c.user.breeder.icon %></span><% } %><% if (c.comments) { %><span class="cm">💬 <%= c.comments %></span><% } %></a>
   <%# v35.5 (2026-12-07 사장님: 「이름 밑에 설명도 약간 보이도록, 1줄 정도」) — 사진 글만 · #태그는 빼고 한 줄 %>
   <% if (ph) { var DS = String(c.body || ''), DO = ''; var SP = T.hashSpans ? T.hashSpans(DS) : []; var at = 0; SP.forEach(function (z) { DO += DS.slice(at, z.start); at = z.end; }); DO = (DO + DS.slice(at)).replace(/\s+/g, ' ').trim(); if (DO) { %><a class="pdesc" href="<%= B %>/p/<%= c.id %><%= NF %>"><%= DO.slice(0, 90) %></a><% } } %>
 </div>

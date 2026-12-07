@@ -1,13 +1,16 @@
-<% /* c: 카드 하나, full: 글 상세면 true */ var full = (typeof full !== 'undefined') && full; %>
+<% /* c: 카드 하나, full: 글 상세면 true */ var full = (typeof full !== 'undefined') && full; var BRD = !!(c.board && full); /* v36.0 게시판 글: 본문 먼저(꾸밈 그대로) → 사진 → 하트·댓글 */ %>
 <article class="card" id="post-<%= c.id %>">
   <div class="hd">
-    <a href="<%= B %>/u/<%= encodeURIComponent(c.user.nick) %>" class="ava"><%= String(c.user.nick).slice(0,1) %></a>
+    <a href="<%= B %>/u/<%= encodeURIComponent(c.user.nick) %>" class="ava<%= AVC(c.user.id) %>"><%- AVI(c.user.id, c.user.nick) %></a>
     <div class="who">
       <b><a href="<%= B %>/u/<%= encodeURIComponent(c.user.nick) %>"><%= c.user.nick %></a> <%- include('_badges', { u: c.user }) %><% if (full && typeof followBtn !== 'undefined' && followBtn) { %> <button class="fmini" type="button" data-follow="<%= c.user.nick %>"><%= t('＋ 팔로우') %></button><% } %></b>
       <small><%= ago(c.created_at) %><% if (c.hidden) { %> · <span style="color:var(--red)"><%= t('숨김(운영자)') %></span><% } %></small>
     </div>
     <button class="more" data-menu="p<%= c.id %>" aria-label="<%= t('메뉴') %>">⋯</button>
   </div>
+  <% if (BRD && (c.body || c.rich)) { %>
+  <div class="body bfirst rich"><% if (c.rich) { %><%- T.cleanRich(c.rich).html %><% } else { %><%- T.esc(c.body).replace(/\r?\n/g, '<br>') %><% } %></div>
+  <% } %>
   <% if (c.photos.length) { %>
   <div class="ph" data-post="<%= c.id %>">
     <% if (!full) { %><a href="<%= B %>/p/<%= c.id %>"><% } %>
@@ -27,7 +30,7 @@
     <span class="sp"></span>
     <button class="share" data-share="<%= B %>/p/<%= c.id %>"><%= t('공유') %></button>
   </div>
-  <% if (c.body) { %>
+  <% if (c.body && !BRD) { %>
   <div class="body <%= full ? '' : 'clamp' %>"><%- T.renderBody(c.body, B) %></div>
   <% } %>
   <% var bk = T.parseTags(c.body).map(function (x) { return x.key; }); var extra = c.tags.filter(function (x) { return bk.indexOf(x.key) === -1; }); %>

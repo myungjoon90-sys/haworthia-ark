@@ -1,6 +1,8 @@
 <%- include('_head') %>
 <div class="prof">
-  <span class="ava l"><%= u.nick.slice(0,1) %></span>
+  <%# v36.0 프로필 아이콘 사진 — 내 온실이면 동그라미를 눌러 바꾸기 %>
+  <% if (own) { %><label class="ava l avup<%= AVC(u.id) %>" title="<%= t('프로필 사진 바꾸기') %>"><%- AVI(u.id, u.nick) %><span class="cam">📷</span><input type="file" accept="image/*" id="avfile" hidden></label>
+  <% } else { %><span class="ava l<%= AVC(u.id) %>"><%- AVI(u.id, u.nick) %></span><% } %>
   <div style="min-width:0">
     <h1><%= u.nick %> <%- include('_badges', { u: u }) %></h1>
     <p><%= u.bio || (own ? t('소개를 입력해 주세요.') : '') %></p>
@@ -26,6 +28,10 @@
 </div>
 
 <% var tr = u.tier, nx = tr.next; %>
+<% if (u.op) { %><%# v36.0 운영 계정: 활동 등급·진행 막대는 숨기고, 작출자 연결이 있으면 🌱 브리더 소개만 %>
+<% if (u.breeder) { %><div class="lvbox"><div class="t"><span class="tier t-breeder" style="font-size:13px;padding:3px 10px"><%= u.breeder.icon %> <%= t(u.breeder.name) %></span><a href="<%= B %>/levels"><%= t('등급 안내') %></a></div>
+  <p class="staffd"><%= t(u.breeder.desc) %><% if (u.breeder.n) { %> · <%= t('작출자 {m} · 등재 품종 {n}개', { m: u.breeder.maker, n: u.breeder.n }) %><% } %></p></div><% } %>
+<% } else { %>
 <div class="lvbox">
   <div class="t"><span class="tier t-<%= tr.key %>" style="font-size:13px;padding:3px 10px"><%= tr.icon %> <%= t(tr.name) %></span><% if (nx) { %><span style="font-size:13px;color:var(--sub);font-weight:600"><%= t('→ {tier}까지', { tier: nx.icon + ' ' + t(nx.name) }) %></span><% } else { %><span style="font-size:13px;color:var(--sub);font-weight:600"><%= t('최고 등급') %></span><% } %><a href="<%= B %>/levels"><%= t('등급 안내') %></a></div>
   <% if (nx) { var pp = Math.min(100, Math.round(u.act.posts / nx.posts * 100)), cp = Math.min(100, Math.round(u.act.comments / nx.comments * 100)); %>
@@ -33,11 +39,15 @@
   <div class="row"><span><%= t('댓글') %> <%= u.act.comments %> / <%= nx.comments %> <small><%= t('(다른 회원 게시물에 작성)') %></small></span><span><%= cp %>%</span></div><div class="bar"><i style="width:<%= cp %>%"></i></div>
   <% } %>
   <% if (tr.ark && own) { %><p class="hint" style="margin-top:10px"><%- t('💎 다이아 기록은 <a href="{href}" style="text-decoration:underline">방주</a> 가입 요건으로도 인정됩니다.', { href: B + '/ark' }) %></p><% } %>
+  <% if (u.breeder) { %><p class="brdl"><span class="tier t-breeder"><%= u.breeder.icon %><%= t(u.breeder.name) %></span> <%= t(u.breeder.desc) %><% if (u.breeder.n) { %> · <%= t('작출자 {m} · 등재 품종 {n}개', { m: u.breeder.maker, n: u.breeder.n }) %><% } %></p><% } %>
 </div>
+<% } %>
 
 <% if (own) { %>
 <div style="display:flex;gap:8px;margin:6px 0;flex-wrap:wrap">
   <button class="btn line s" data-act="/api/me/edit" data-prompt="<%= t('소개 한 줄 (120자까지)') %>" data-prompt-value="<%= u.bio %>" data-prompt-key="bio" data-go="reload"><%= t('소개 수정') %></button>
+  <button class="btn line s" type="button" onclick="document.getElementById('avfile').click()">📷 <%= t('프로필 사진') %></button>
+  <% if (AVC(u.id)) { %><button class="btn line s" data-act="/api/me/avatar/delete" data-confirm="<%= t('프로필 사진을 지우시겠습니까?') %>" data-go="reload"><%= t('사진 지우기') %></button><% } %>
   <% if (nickLocked) { %>
   <button class="btn line s" type="button" disabled title="<%= t('{date}부터 변경 가능', { date: nickNextDate }) %>"><%= t('닉네임 변경') %> · <%= t('{date} 부터', { date: nickNextDate }) %></button>
   <% } else { %>

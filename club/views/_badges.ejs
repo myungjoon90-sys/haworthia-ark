@@ -1,1 +1,1 @@
-<% /* u: 회원 (tier 가 붙어 있음) */ %><% if (u && u.tier) { %><span class="tier t-<%= u.tier.key %>"><%= u.tier.icon %><%= t(u.tier.name) %></span><% } %>
+<% /* u: 회원 (tier 가 붙어 있음) · v36.0 운영 계정(op)은 활동 등급 숨김 · 🌱 브리더(방주 갤러리 작출자)는 등급 옆에 나란히 */ %><% if (u) { %><% if (!u.op && u.tier) { %><span class="tier t-<%= u.tier.key %>"><%= u.tier.icon %><%= t(u.tier.name) %></span><% } %><% if (u.breeder) { %><span class="tier t-breeder" title="<%= t('작출자 {m}', { m: u.breeder.maker }) %>"><%= u.breeder.icon %><%= t(u.breeder.name) %></span><% } %><% } %>

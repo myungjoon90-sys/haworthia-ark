@@ -223,6 +223,13 @@ function openDb(dataDir) {
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_kakao ON users(kakao_id) WHERE kakao_id<>''");
   // v33.6 (2026-12-05): 이용약관 동의 · 회원끼리 차단 · 회원 신고 (구글 플레이 UGC 정책)
   addCol('users', 'terms_at', 'INTEGER DEFAULT 0');      // 이용약관에 동의한 시각 (0 = 아직)
+  addCol('users', 'staff', "TEXT DEFAULT ''");          // v36.0 운영 계정 ('op') — 활동 등급 숨김 · 활동왕 순위 제외
+  addCol('users', 'maker_name', "TEXT DEFAULT ''");     // v36.0 운영자가 직접 연결한 방주 갤러리 작출자 이름 (🌱 브리더)
+  addCol('users', 'maker_auto', "TEXT DEFAULT ''");     // v36.0 방주 닉네임·성함으로 자동으로 맞은 작출자 이름
+  addCol('comments', 'parent_id', 'INTEGER DEFAULT 0');  // v36.0 대댓글: 맨 위 댓글 id (0 = 그냥 댓글) — 1단만
+  addCol('comments', 'to_user_id', 'INTEGER DEFAULT 0'); // v36.0 대댓글: 누구에게 단 답글인지 (@닉네임)
+  addCol('users', 'avatar', "TEXT DEFAULT ''");         // v36.0 프로필 아이콘 사진 파일 이름 (photos 폴더)
+  addCol('posts', 'rich', "TEXT DEFAULT ''");           // v36.0 게시판 글 꾸미기(굵게·크기·색·밑줄·취소선) — 허용된 태그만 남긴 HTML, body 는 글자만
   addCol('reports', 'target_user_id', 'INTEGER');        // 회원을 신고한 경우 그 회원
   db.exec(`CREATE TABLE IF NOT EXISTS blocks(
       blocker_id INTEGER NOT NULL,

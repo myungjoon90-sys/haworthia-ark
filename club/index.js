@@ -23,7 +23,7 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-21';  // v35.8 게시판·내 온실 (v35.5 club-20)
+const VERSION = 'club-23';  // v36.0 브리더=작출자·대댓글·게시판 꾸미기·프로필 사진 (v35.8 club-21)
 // (예전) const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----
@@ -36,6 +36,12 @@ const TIERS = [
   { key: 'platinum', name: '플래티넘', icon: '💠', posts: 70, comments: 140 },
   { key: 'diamond', name: '다이아', icon: '💎', posts: 150, comments: 300, ark: true },
 ];
+// v35.9 (2026-12-08 사장님: 「운영자는 관리자 느낌이 나지 않도록 등급을 좀 다르게」 → A안 🌱 브리더)
+// v36.0 (사장님: 「브리더 등급은 방주에 식물을 한 번이라도 출품한 사람만」 → 방주 갤러리(방주리스트)에 작출자로 등재된 사람 · 활동 등급 옆에 나란히)
+//  · 연결: 방주 회원이면 방주 닉네임·성함이 작출자 이름과 같을 때 자동(maker_auto) / 이름이 다르면 운영자가 직접 연결(maker_name)
+//  · 운영 계정(users.staff): 활동 등급 숨김 + 활동왕 순위에서 빠짐 — 브리더 표시는 작출자 연결이 있어야 붙음
+const BREEDER = { key: 'breeder', name: '브리더', icon: '🌱', desc: '공식 품종 갤러리에 품종이 등재된 작출자입니다' };   // 손님 화면에는 「방주」 말을 쓰지 않음 (사장님 원칙)
+const makerKey = (s) => String(s || '').normalize('NFC').toLowerCase().replace(/\s+/g, '');
 function tierOf(a) {
   let t = TIERS[0];
   for (const x of TIERS) if ((a.posts || 0) >= x.posts && (a.comments || 0) >= x.comments) t = x;
@@ -184,6 +190,9 @@ function mountClub(app, deps) {
     res.locals.notiN = req.user ? notify.unreadCount(req.user.id) : 0;
     Object.assign(res.locals, {
       B: req.B, me: req.user, isAdmin: req.isAdmin, ARK_URL, T, VERSION,
+      // v36.0 동그라미(아바타): 사진이 있으면 사진, 없으면 닉네임 첫 글자 — AVI(회원번호, 닉네임) 안쪽 · AVC(회원번호) 붙일 class
+      AVI: (id, nick) => { const f = avIds.get(id); return f ? `<img src="${req.B}/media/${f}" alt="" loading="lazy">` : T.esc(String(nick || '?').slice(0, 1)); },
+      AVC: (id) => (avIds.has(id) ? ' img' : ''),
       level: userLevel, path: req.path, dev: DEV,
       lang: req.lang, LANGS: I18N.LANGS, COUNTRIES: I18N.COUNTRIES,
       ago: (ms) => I18N.timeAgo(ms, req.lang, T.ymd),
@@ -197,7 +206,7 @@ function mountClub(app, deps) {
   // 번역이 빠진 문장 모으기 (시험 모드에서 /club/_missing 으로 확인)
   const MISSING = DEV ? new Set() : null;
   // 화면 스크립트(club.js)에서 쓰는 문장
-  const JS_KEYS = ['이용약관 동의', '게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.', '이용약관 보기', '취소', '동의합니다',
+  const JS_KEYS = ['사진을 열 수 없습니다.', '내용이 너무 깁니다. 2,000자까지 쓸 수 있습니다.', '이용약관 동의', '게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.', '이용약관 보기', '취소', '동의합니다',
     '불러오는 중…', '더 보기', '주소를 복사했습니다.', '실패했습니다.', '사진은 10장까지 올릴 수 있습니다.', '대표', '삭제',
     '{n}/10장', '새 식물 이름을 입력해 주세요.', '저장하는 중…', '저장', '사진 또는 내용을 입력해 주세요.', '올리는 중… {p}%', '등록', '서버 응답 오류',
     '인터넷 연결을 확인해 주세요.', '올리는 중…', '보내는 중…', '인증번호 받기', '시험 모드: 인증번호 {code}', '방주 멤버로 확인되었습니다 ✦',
@@ -258,6 +267,22 @@ function mountClub(app, deps) {
     return false;
   }
   // v33.6 회원 차단: 내가 차단한 회원 / 나를 차단한 회원
+  // v36.0 운영 계정·작출자 연결 (몇 명 안 되니 기억해 두고, 바뀔 때 다시 읽음)
+  let linkIds = new Map();
+  function loadLinks() { try { linkIds = new Map(q("SELECT id, staff, maker_name, maker_auto FROM users WHERE staff<>'' OR maker_name<>'' OR maker_auto<>''").all().map((x) => [x.id, { op: !!x.staff, maker: x.maker_name || x.maker_auto || '', manual: !!x.maker_name }])); } catch (e) { linkIds = new Map(); } }
+  loadLinks();
+  function isOp(id) { const l = linkIds.get(id); return !!(l && l.op); }
+  // v36.0 프로필 아이콘 사진 (사장님: 「아이콘 사진을 넣을 수 있게」) — 회원 번호 → 파일 이름 (바뀔 때 다시 읽음)
+  let avIds = new Map();
+  function loadAv() { try { avIds = new Map(q("SELECT id, avatar FROM users WHERE avatar<>'' AND blocked=0").all().map((x) => [x.id, x.avatar])); } catch (e) { avIds = new Map(); } }
+  loadAv();
+  // 브리더 = 연결된 작출자 이름이 지금 방주 갤러리에 있을 때 (방주를 아직 못 읽었으면 연결만 믿음)
+  function breederOf(id) {
+    const l = linkIds.get(id); if (!l || !l.maker) return null;
+    const m = ark.makers.get(makerKey(l.maker));
+    if (!m) return ark.t ? null : { ...BREEDER, maker: l.maker, n: 0 };
+    return { ...BREEDER, maker: m.name, n: m.n };
+  }
   function blockedIds(uid) { return uid ? new Set(q('SELECT blocked_id FROM blocks WHERE blocker_id=?').all(uid).map((x) => x.blocked_id)) : new Set(); }
   function isBlocked(blocker, blocked) { return !!(blocker && blocked && q('SELECT 1 FROM blocks WHERE blocker_id=? AND blocked_id=?').get(blocker, blocked)); }
   function loginRedirect(req, res) { return res.redirect(req.B + '/login?next=' + encodeURIComponent(req.B + req.url)); }
@@ -276,12 +301,14 @@ function mountClub(app, deps) {
   // =============================================================
   // 방주 시트에서 품종명 가져오기 (10분 기억, 시트가 느리거나 실패해도 화면은 뜬다)
   // =============================================================
-  const ark = { t: 0, official: new Map(), names: new Map(), loading: null };
+  const ark = { t: 0, official: new Map(), names: new Map(), makers: new Map(), loading: null };
   function withTimeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]); }
   async function refreshArk() {
-    const official = new Map(); const names = new Map();
+    const official = new Map(); const names = new Map(); const makers = new Map();
     try {
       const groups = sheets.getArkList ? await sheets.getArkList() : [];
+      // v36.0 작출자 이름 → 등재 품종 수 (🌱 브리더 판단)
+      for (const g of groups || []) { const mk = makerKey(g.작출자); if (!mk) continue; const o = makers.get(mk) || { name: String(g.작출자).trim(), n: 0 }; o.n += (g.품종 || []).length; makers.set(mk, o); }
       for (const g of groups || []) for (const v of g.품종 || []) {
         const k = T.tagKey(v.품종명); if (!k) continue;
         official.set(k, { name: v.품종명, maker: g.작출자, 모본: v.모본, 부본: v.부본, 영문명: v.영문명, 연도: v.작출연도, 등급: v.등급, photo: v.사진URL || '' });
@@ -296,6 +323,7 @@ function mountClub(app, deps) {
       }
     } catch (e) { console.warn('[club] 품종명 목록 읽기 실패:', e.message); }
     if (official.size || names.size || !ark.t) { ark.official = official; ark.names = names; }
+    if (makers.size || !ark.t) ark.makers = makers;
     ark.t = now();
     // 방주 등재 품종 태그는 방주 이름(띄어쓰기 포함)으로 맞춘다
     try { for (const [k, v] of ark.official) q("UPDATE tags SET label=? WHERE key=? AND merged_into=''").run(v.name, k); } catch (e) {}
@@ -495,7 +523,7 @@ function mountClub(app, deps) {
   }
   function withTiers(users) {
     const act = activity(users.map((u) => u && u.id));
-    for (const u of users) if (u && u.id) { u.act = act.get(u.id); u.tier = tierOf(u.act); }
+    for (const u of users) if (u && u.id) { u.act = act.get(u.id); u.tier = tierOf(u.act); u.op = isOp(u.id); u.breeder = breederOf(u.id); }
     return users;
   }
 
@@ -720,9 +748,19 @@ function mountClub(app, deps) {
     if (!p.hidden) countView(req, p);
     const [c] = cards([id], req.user);
     const blk = blockedIds(req.user && req.user.id);
-    const cmts = q(`SELECT c.*, u.nick, u.ark_no FROM comments c LEFT JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND c.deleted=0 ${req.isAdmin ? '' : 'AND c.hidden=0'} ORDER BY c.id`).all(id).filter((x) => !blk.has(x.user_id));
-    const ws = cmts.map((x) => ({ id: x.user_id, ref: x }));
-    withTiers(ws).forEach((w) => { w.ref.tier = w.tier; });
+    // v36.0 대댓글: 맨 위 댓글 아래에 답글(1단)을 붙여서 보냄 · 지운 댓글도 답글이 남아 있으면 「삭제된 댓글입니다」 자리로
+    const all = q(`SELECT c.*, u.nick, u.ark_no, u.avatar, tu.nick to_nick FROM comments c LEFT JOIN users u ON u.id=c.user_id LEFT JOIN users tu ON tu.id=c.to_user_id
+                   WHERE c.post_id=? ${req.isAdmin ? '' : 'AND c.hidden=0'} ORDER BY c.id`).all(id).filter((x) => !blk.has(x.user_id));
+    const live = all.filter((x) => !x.deleted);
+    const ws = live.map((x) => ({ id: x.user_id, ref: x }));
+    withTiers(ws).forEach((w) => { w.ref.tier = w.tier; w.ref.op = w.op; w.ref.breeder = w.breeder; });
+    const kids = new Map();
+    for (const x of live) if (x.parent_id) { if (!kids.has(x.parent_id)) kids.set(x.parent_id, []); kids.get(x.parent_id).push(x); }
+    const tops = all.filter((x) => !x.parent_id && (!x.deleted || kids.has(x.id))).map((x) => Object.assign(x, { replies: kids.get(x.id) || [] }));
+    const shown = new Set(tops.map((x) => x.id));
+    for (const x of live) if (x.parent_id && !shown.has(x.parent_id)) { tops.push(Object.assign(x, { replies: [], orphan: true })); }   // 맨 위 댓글이 숨김·차단으로 안 보이면 답글을 그냥 댓글처럼
+    tops.sort((a, b) => a.id - b.id);
+    const cmts = live;   // 개수·옛 화면용
     const pins = req.isAdmin ? c.tags.map((t) => ({ key: t.key, label: t.label, pinned: (q('SELECT pinned_post FROM tags WHERE key=?').get(t.key) || {}).pinned_post === id })) : [];
     const base = `${req.protocol}://${req.get('host')}`;
     // 아래에 같은 품종 사진 더 (핀터레스트의 「비슷한 사진」)
@@ -734,7 +772,7 @@ function mountClub(app, deps) {
       moreList = cards(ids, req.user);
     }
     c.speciesLabel = spLabelById(c.species, req.lang);
-    c.board = p.board || ''; c.btitle = p.title || ''; c.catName = BOARD_NAME[p.board] || '';
+    c.board = p.board || ''; c.btitle = p.title || ''; c.catName = BOARD_NAME[p.board] || ''; c.rich = p.board ? (p.rich || '') : ''; c.mine = !!(req.user && req.user.id === p.user_id);
     // 성장일기: 이 글의 태그마다 같은 사람 기록이 2개 이상이면 붙인다 (기록 많은 태그 먼저, 최대 2개)
     const diaries = c.photos.length ? c.tags.map((tg) => {
       const entries = diaryOf(p.user_id, tg.key, req.user, { plantId: p.plant_id || 0, admin: req.isAdmin });
@@ -743,7 +781,7 @@ function mountClub(app, deps) {
     const followingAuthor = !!(req.user && q('SELECT 1 FROM follows WHERE follower_id=? AND followee_id=?').get(req.user.id, p.user_id));
     const nav = postNav(id, req.query.from, req);
     res.locals.navFrom = nav.from;   // 윗글·아랫글로 넘어가도 같은 목록 순서 그대로
-    page(res, 'post', { c, cmts, pins, moreTag, moreList, diaries, followingAuthor, nav, spList: speciesList(), ogImage: c.photos[0] ? `${base}${req.B}/media/${c.photos[0].file}` : '',
+    page(res, 'post', { c, cmts, tops, pins, moreTag, moreList, diaries, followingAuthor, nav, spList: speciesList(), ogImage: c.photos[0] ? `${base}${req.B}/media/${c.photos[0].file}` : '',
       title: req.t('{nick}님의 사진', { nick: c.user.nick }), rawTitle: true });
   });
 
@@ -791,7 +829,7 @@ function mountClub(app, deps) {
                     WHERE p.deleted=0 AND p.hidden=0 AND p.board<>'' ${c ? 'AND p.board=?' : ''}
                     ORDER BY p.id DESC LIMIT ? OFFSET ?`).all(...(c ? [c, 31, pg * 30] : [31, pg * 30])).filter((x) => !blk.has(x.user_id));
     const more = rows.length > 30;
-    const list = rows.slice(0, 30).map((x) => ({ ...x, catName: BOARD_NAME[x.board] || '' }));
+    const list = rows.slice(0, 30).map((x) => ({ ...x, catName: BOARD_NAME[x.board] || '', breeder: breederOf(x.user_id) }));
     res.locals.navFrom = 'b:' + (c || 'all');
     const next = `${req.B}/board?${c ? 'c=' + c + '&' : ''}page=${pg + 1}&frag=1`;
     if (req.query.frag) return page(res, '_brows', { list, more, next });
@@ -978,7 +1016,7 @@ function mountClub(app, deps) {
   // 등급 안내
   r.get('/levels', (req, res) => {
     if (req.user) withTiers([req.user]);
-    page(res, 'levels', { TIERS, title: '클럽 등급' });
+    page(res, 'levels', { TIERS, BREEDER, title: '클럽 등급' });
   });
 
   // 로그인
@@ -1145,9 +1183,27 @@ self.addEventListener('fetch',e=>{
       const no = (m && m.회원번호) || '';
       q('UPDATE users SET ark_no=?, ark_checked_at=? WHERE id=?').run(no, now(), u.id);
       u.ark_no = no;
+      // v36.0 방주 닉네임·성함이 방주 갤러리 작출자 이름과 같으면 🌱 브리더 자동 연결 (맞은 작출자 이름만 저장 — 성함 자체는 저장 안 함)
+      await arkData(4000);
+      let auto = '';
+      if (m && ark.makers.size) for (const nm of [m.닉네임, m.성함]) { const hit = ark.makers.get(makerKey(nm)); if (hit) { auto = hit.name; break; } }
+      if (ark.makers.size || !m) { q('UPDATE users SET maker_auto=? WHERE id=?').run(auto, u.id); if ((u.maker_auto || '') !== auto) { u.maker_auto = auto; loadLinks(); } }
     } catch (e) { /* 시트가 느리면 다음 로그인 때 다시 본다 */ }
     return u;
   }
+  // v36.0 한 번만: 이미 방주 회원인 클럽 회원을 방주 갤러리 작출자와 자동 대조 (부팅 45초 뒤, 하나씩)
+  setTimeout(async () => {
+    try {
+      if (q("SELECT 1 FROM kv WHERE k='maker_auto_v360'").get()) return;
+      await arkData(15000);
+      if (!ark.makers.size) return;   // 방주를 못 읽었으면 다음 부팅 때 다시
+      const list = q("SELECT * FROM users WHERE ark_no<>''").all();
+      for (const u of list) await arkMemberCheck(u, true);
+      q("INSERT OR REPLACE INTO kv(k,v) VALUES('maker_auto_v360','1')").run();
+      console.log('[club] 방주 회원 ' + list.length + '명 작출자 대조 끝');
+    } catch (e) { console.warn('[club] 작출자 대조 실패:', e.message); }
+  }, 45 * 1000).unref?.();
+
 
   r.post('/api/auth/verify', async (req, res) => {
     const pk = phoneOf(req.body);
@@ -1375,6 +1431,39 @@ self.addEventListener('fetch',e=>{
     console.log('[club] 운영자가 닉네임 변경: ' + u.nick + ' → ' + to);
     res.json({ ok: true, nick: to });
   });
+  // v36.0 🌱 브리더 연결(작출자) · 운영 계정 — 닉네임 또는 휴대폰 번호
+  function findMember(who) {
+    let u = who ? q('SELECT * FROM users WHERE nick_key=?').get(who.toLowerCase()) : null;
+    if (!u && /^[0-9+\-\s()]{9,20}$/.test(who)) {
+      const ph = T.normPhone ? T.normPhone(who) : who.replace(/\D/g, '');
+      u = q('SELECT * FROM users WHERE phone=? OR phone=? LIMIT 1').get(ph, who.replace(/\D/g, '')) || null;
+    }
+    return u;
+  }
+  r.post('/api/admin/staff', async (req, res) => {
+    if (!needAdmin(req, res)) return;
+    const who = String(req.body.who || '').normalize('NFC').trim().replace(/^@/, '');
+    const act = String(req.body.act || '');
+    const u = findMember(who);
+    if (!u) return fail(res, 404, '「' + who + '」 닉네임(또는 휴대폰 번호)의 회원이 없습니다.');
+    if (act === 'link') {
+      await arkData(5000);
+      const want = String(req.body.maker || '').normalize('NFC').trim();
+      const m = ark.makers.get(makerKey(want));
+      if (!m) return fail(res, 400, '방주 갤러리에 「' + want + '」 작출자가 없습니다. 방주리스트의 작출자 이름을 그대로 골라 주세요.');
+      q('UPDATE users SET maker_name=? WHERE id=?').run(m.name, u.id);
+    } else if (act === 'unlink') {
+      q("UPDATE users SET maker_name='', maker_auto='' WHERE id=?").run(u.id);
+    } else if (act === 'op') {
+      q("UPDATE users SET staff='op' WHERE id=?").run(u.id);
+    } else if (act === 'unop') {
+      q("UPDATE users SET staff='' WHERE id=?").run(u.id);
+    } else return fail(res, 400, '할 일을 골라 주세요.');
+    loadLinks();
+    console.log('[club] 브리더·운영 계정 변경: ' + u.nick + ' ' + act);
+    const b = breederOf(u.id);
+    res.json({ ok: true, nick: u.nick, op: isOp(u.id), breeder: b ? b.maker : '' });
+  });
   r.post('/api/admin/privacy', (req, res) => {
     if (!needAdmin(req, res)) return;
     const c = privacyCfg();
@@ -1437,6 +1526,32 @@ self.addEventListener('fetch',e=>{
   }
   function dropFiles(files) { for (const f of files || []) fs.unlink(f.path, () => {}); }
 
+  // v36.0 프로필 아이콘 사진 올리기·지우기 (폰에서 가운데 정사각으로 잘라 320px 로 줄여서 보냄)
+  r.post('/api/me/avatar', (req, res) => {
+    if (!needUser(req, res)) return;
+    up.single('f')(req, res, (err) => {
+      const f = req.file;
+      if (err || !f) { if (f) dropFiles([f]); return fail(res, 400, '사진을 올리지 못했습니다. 다시 해 주세요.'); }
+      let head = Buffer.alloc(0);
+      try { const fd = fs.openSync(f.path, 'r'); head = Buffer.alloc(12); fs.readSync(fd, head, 0, 12, 0); fs.closeSync(fd); } catch (e) {}
+      const okImg = (head[0] === 0xFF && head[1] === 0xD8 && head[2] === 0xFF) || head.slice(0, 4).toString('hex') === '89504e47' || (head.slice(0, 4).toString() === 'RIFF' && head.slice(8, 12).toString() === 'WEBP');
+      if (!okImg || f.size > 2 * 1024 * 1024) { dropFiles([f]); return fail(res, 400, '사진 파일만 올릴 수 있습니다.'); }
+      const old = (q('SELECT avatar FROM users WHERE id=?').get(req.user.id) || {}).avatar || '';
+      q('UPDATE users SET avatar=? WHERE id=?').run(f.filename, req.user.id);
+      if (old && /^[0-9a-f]{24}\.(jpg|png|webp)$/.test(old)) fs.unlink(path.join(PHOTO_DIR, old), () => {});
+      loadAv();
+      res.json({ ok: true, url: `${req.B}/media/${f.filename}` });
+    });
+  });
+  r.post('/api/me/avatar/delete', (req, res) => {
+    if (!needUser(req, res)) return;
+    const old = (q('SELECT avatar FROM users WHERE id=?').get(req.user.id) || {}).avatar || '';
+    q("UPDATE users SET avatar='' WHERE id=?").run(req.user.id);
+    if (old && /^[0-9a-f]{24}\.(jpg|png|webp)$/.test(old)) fs.unlink(path.join(PHOTO_DIR, old), () => {});
+    loadAv();
+    res.json({ ok: true });
+  });
+
   function pickPlant(req, body) {
     let plantId = parseInt(body.plant_id, 10) || 0;
     let plant = null;
@@ -1461,7 +1576,7 @@ self.addEventListener('fetch',e=>{
       if (!needUser(req, res)) return dropFiles(files);
       if (!needTerms(req, res)) return dropFiles(files);
       await arkData(2500);
-      const body = String(req.body.body || '').trim().slice(0, 2000);
+      let body = String(req.body.body || '').trim().slice(0, 2000);
       const full = {}, thumb = {};
       for (const f of files) {
         const m = /^([ft])(\d{1,2})$/.exec(f.fieldname);
@@ -1471,6 +1586,13 @@ self.addEventListener('fetch',e=>{
       const idx = Object.keys(full).map(Number).sort((a, b) => a - b).slice(0, 10);
       const board = BOARD_NAME[req.body.board] ? req.body.board : '';
       const btitle = String(req.body.title || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      // v36.0 게시판 글 꾸미기: rich(HTML) 가 오면 허용한 꾸밈만 남기고, 글자만 뽑은 것을 body 로
+      let rich = '';
+      if (board && req.body.rich != null) {
+        const R = T.cleanRich(req.body.rich, 2000);
+        if (R.tooLong) { dropFiles(files); return fail(res, 400, '내용이 너무 깁니다. 2,000자까지 쓸 수 있습니다.'); }
+        rich = R.html; body = R.text;
+      }
       if (board && btitle.length < 2) { dropFiles(files); return fail(res, 400, '제목을 2자 이상 입력해 주세요.'); }
       if (board && !body && !idx.length) { dropFiles(files); return fail(res, 400, '내용을 입력해 주세요.'); }
       if (!idx.length && !body) { dropFiles(files); return fail(res, 400, '사진 또는 내용을 입력해 주세요.'); }
@@ -1478,7 +1600,7 @@ self.addEventListener('fetch',e=>{
       if (limited('post:' + req.user.id, 300, DAY)) { dropFiles(files); return fail(res, 429, '짧은 시간에 너무 많은 게시물이 등록되었습니다. 내일 다시 시도해 주세요.'); }
       const result = tx(db, () => {
         const plant = board ? null : pickPlant(req, req.body);
-        const info = q('INSERT INTO posts(user_id,plant_id,body,created_at,board,title) VALUES(?,?,?,?,?,?)').run(req.user.id, plant ? plant.id : null, body, now(), board, board ? btitle : '');
+        const info = q('INSERT INTO posts(user_id,plant_id,body,created_at,board,title,rich) VALUES(?,?,?,?,?,?,?)').run(req.user.id, plant ? plant.id : null, body, now(), board, board ? btitle : '', rich);
         const pid = Number(info.lastInsertRowid);
         idx.forEach((i, ord) => {
           const f = full[i]; const t = thumb[i] || f;
@@ -1513,12 +1635,20 @@ self.addEventListener('fetch',e=>{
     if (!p || p.user_id !== req.user.id) return fail(res, 404, '본인의 게시물이 아닙니다.');
     await arkData(2500);
     try {
-      const body = String(req.body.body || '').trim().slice(0, 2000);
-      if (p.board) {   // v35.8 게시판 글 수정: 제목·말머리·내용
+      let body = String(req.body.body || '').trim().slice(0, 2000);
+      if (p.board) {   // v35.8 게시판 글 수정: 제목·말머리·내용 (v36.0 꾸미기 rich 포함)
         const bt = String(req.body.title || '').replace(/\s+/g, ' ').trim().slice(0, 80);
         if (bt.length < 2) return fail(res, 400, '제목을 2자 이상 입력해 주세요.');
         const nb = BOARD_NAME[req.body.board] ? req.body.board : p.board;
-        q('UPDATE posts SET body=?, title=?, board=?, edited_at=? WHERE id=?').run(body, bt, nb, now(), p.id);
+        let rich = p.rich || '';
+        if (req.body.rich != null) {
+          const R = T.cleanRich(req.body.rich, 2000);
+          if (R.tooLong) return fail(res, 400, '내용이 너무 깁니다. 2,000자까지 쓸 수 있습니다.');
+          rich = R.html; body = R.text;
+        }
+        const nph = (q('SELECT COUNT(*) n FROM photos WHERE post_id=?').get(p.id) || {}).n || 0;
+        if (!body && !nph) return fail(res, 400, '내용을 입력해 주세요.');
+        q('UPDATE posts SET body=?, rich=?, title=?, board=?, edited_at=? WHERE id=?').run(body, rich, bt, nb, now(), p.id);
         if (req.body.order) {
           const ids = String(req.body.order).split(',').map((x) => parseInt(x, 10)).filter((x) => x > 0);
           const have = q('SELECT id FROM photos WHERE post_id=? ORDER BY ord').all(p.id).map((x) => x.id);
@@ -1576,9 +1706,19 @@ self.addEventListener('fetch',e=>{
     if (!body) return fail(res, 400, '댓글을 입력해 주세요.');
     // v35.2 100 → 1,000 (사실상 없음, 기계적 도배만 막음)
     if (limited('cmt:' + req.user.id, 1000, DAY)) return fail(res, 429, '짧은 시간에 너무 많은 댓글이 등록되었습니다. 내일 다시 시도해 주세요.');
-    const info = q('INSERT INTO comments(post_id,user_id,body,created_at) VALUES(?,?,?,?)').run(p.id, req.user.id, body, now());
+    // v36.0 대댓글 — parent_id 가 있으면 그 댓글의 맨 위 댓글 아래에 (1단) · 답글 받는 사람에게 알림
+    let top = 0, toUser = 0;
+    const pid0 = parseInt(req.body.parent_id, 10) || 0;
+    if (pid0) {
+      const pc = q('SELECT id, user_id, parent_id, deleted, hidden FROM comments WHERE id=? AND post_id=?').get(pid0, p.id);
+      if (!pc || pc.deleted || pc.hidden) return fail(res, 404, '답글을 달 댓글이 없습니다. (삭제되었을 수 있습니다)');
+      if (isBlocked(pc.user_id, req.user.id)) return fail(res, 403, '이 댓글에는 답글을 등록할 수 없습니다.');
+      top = pc.parent_id || pc.id; toUser = pc.user_id;
+    }
+    const info = q('INSERT INTO comments(post_id,user_id,body,created_at,parent_id,to_user_id) VALUES(?,?,?,?,?,?)').run(p.id, req.user.id, body, now(), top, toUser);
     const cid = Number(info.lastInsertRowid);
-    notify.add(p.user_id, 'comment', { actor: req.user.id, post: p.id, comment: cid, ukey: `cmt:${cid}` });
+    if (toUser) notify.add(toUser, 'reply', { actor: req.user.id, post: p.id, comment: cid, ukey: `rp:${cid}` });
+    if (p.user_id !== toUser) notify.add(p.user_id, 'comment', { actor: req.user.id, post: p.id, comment: cid, ukey: `cmt:${cid}` });
     res.json({ ok: true, id: cid });
   });
 
@@ -1587,7 +1727,7 @@ self.addEventListener('fetch',e=>{
     const c = q('SELECT * FROM comments WHERE id=? AND deleted=0').get(parseInt(req.params.id, 10));
     if (!c || (c.user_id !== req.user.id && !req.isAdmin)) return fail(res, 404, '본인의 댓글이 아닙니다.');
     q('UPDATE comments SET deleted=1 WHERE id=?').run(c.id);
-    notify.remove(`cmt:${c.id}`);
+    notify.remove(`cmt:${c.id}`); notify.remove(`rp:${c.id}`);
     res.json({ ok: true });
   });
 
@@ -1875,7 +2015,9 @@ self.addEventListener('fetch',e=>{
     const evTop = evs.rows.slice(0, 20).map((r) => Object.assign({}, r, { phone: (q('SELECT phone FROM users WHERE id=?').get(r.userId) || {}).phone || '' }));
     const evEx = (evc.exclude || []).length ? q(`SELECT id, nick FROM users WHERE id IN (${evc.exclude.map(() => '?').join(',')})`).all(...evc.exclude) : [];
     const evAdm = { cfg: evc, phase: evs.phase, voided: evs.voided, top: evs.top, prizes: evs.prizes, at: evs.at, rows: evTop, ex: evEx, startYmd: ev.kstYmd(evc.start), endYmd: ev.kstYmd(evc.end) };
-    page(res, 'admin', { disk: diskInfo(), bk: deps.bucketStatus ? deps.bucketStatus() : null, evAdm, privacyAdm: privacyCfg(), pending, reports, tagRows, typos, hidden, stats, users, spList, etcN, shopRows, shopInfo, pushN, arkReady: ark.t > 0, arkOfficial: ark.official.size, arkNames: ark.names.size, title: '운영자' });
+    const staffList = q("SELECT id, nick, staff, maker_name, maker_auto FROM users WHERE staff<>'' OR maker_name<>'' OR maker_auto<>'' ORDER BY id").all().map((x) => ({ ...x, br: breederOf(x.id) }));
+    const makerList = [...ark.makers.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+    page(res, 'admin', { staffList, makerList, disk: diskInfo(), bk: deps.bucketStatus ? deps.bucketStatus() : null, evAdm, privacyAdm: privacyCfg(), pending, reports, tagRows, typos, hidden, stats, users, spList, etcN, shopRows, shopInfo, pushN, arkReady: ark.t > 0, arkOfficial: ark.official.size, arkNames: ark.names.size, title: '운영자' });
   });
   r.post('/admin/login', (req, res) => {
     if (limited('adm:' + req.ip, 10, 15 * 60 * 1000)) return page(res, 'admin_login', { error: '잠시 뒤에 다시 해 주세요.', title: '운영자' });

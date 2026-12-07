@@ -18,7 +18,11 @@
   <% } else { %>
   <%# v34.9 (2026-12-07 사장님: 「대표 사진 변경이 안 되는데 가능하게」) — 수정 화면에서 사진을 누르면 대표(첫 번째)로 %>
   <div class="thumbs" id="ethumbs"><% edit.photos.forEach(function (p, i) { %><button type="button" class="t<%= i === 0 ? ' rep' : '' %>" data-ph="<%= p.id %>" aria-label="<%= t('대표') %>"><img src="<%= B %>/media/<%= p.thumb %>" alt=""><% if (i === 0) { %><span class="one"><%= t('대표') %></span><% } %></button><% }); %></div>
+  <% if (BD) { %><%# v36.0 게시판 글: 안내 문구를 게시판에 맞게 %>
+  <p class="hint"><%= edit.photos.length > 1 ? t('말머리·제목·내용을 고칠 수 있습니다. 사진을 누르면 맨 앞 사진이 바뀝니다.') : t('말머리·제목·내용을 고칠 수 있습니다.') %></p>
+  <% } else { %>
   <p class="hint"><%= edit.photos.length > 1 ? t('사진을 누르면 대표 사진으로 바뀝니다. 사진 추가·삭제는 할 수 없습니다.') : t('사진은 변경할 수 없습니다. 내용과 식물만 수정할 수 있습니다.') %></p>
+  <% } %>
   <% } %>
 
   <% if (!BD) { %>
@@ -41,9 +45,24 @@
   <% } %>
 
   <label class="f"><%= t('내용') %><% if (!BD) { %> <span style="font-weight:400;color:var(--sub)">— <%= t('#을 입력하면 품종명이 표시됩니다') %></span><% } %></label>
-  <div class="acwrap">
-    <textarea class="in" id="body" <%= BD ? '' : 'data-tags' %> maxlength="2000" placeholder="<%= BD ? t('자유롭게 적어 주세요.') : t('#미카엘의심장 3달 키운 모습이에요. 창이 많이 맑아졌어요.') %>"><%= edit ? edit.body : (preTag ? '#' + preTag + ' ' : '') %></textarea>
+  <% if (BD) { %>
+  <%# v36.0 (사장님: 「게시판 글 들어갔을 때 글씨 크기, 볼드체 등을 수정할 수 있게」 → A안 쓰는 사람이 꾸미기) — 보이는 그대로 편집 · 서버에서 허용한 꾸밈만 남김 %>
+  <div class="rtool" id="rtool">
+    <button type="button" data-cmd="bold" class="rb" title="<%= t('굵게') %>"><b>B</b></button>
+    <span class="rdd"><button type="button" class="rb" data-open="rsize"><%= t('가 크기') %> ▾</button>
+      <span class="rpop" id="rsize"><button type="button" data-size="2" class="z1"><%= t('작게') %></button><button type="button" data-size="3" class="z2"><%= t('보통') %></button><button type="button" data-size="5" class="z3"><%= t('크게') %></button><button type="button" data-size="6" class="z4"><%= t('아주 크게') %></button></span></span>
+    <span class="rdd"><button type="button" class="rb" data-open="rcolor"><span class="cu"><%= t('가') %></span> <%= t('색') %> ▾</button>
+      <span class="rpop rcol" id="rcolor"><button type="button" data-color="" title="<%= t('기본') %>" style="background:#2B2A24"></button><button type="button" data-color="#d23b2f" style="background:#D23B2F"></button><button type="button" data-color="#d9822b" style="background:#D9822B"></button><button type="button" data-color="#2c6e49" style="background:#2C6E49"></button><button type="button" data-color="#2c5f88" style="background:#2C5F88"></button><button type="button" data-color="#7a4e9a" style="background:#7A4E9A"></button><button type="button" data-color="#8a8470" style="background:#8A8470"></button></span></span>
+    <button type="button" data-cmd="underline" class="rb" title="<%= t('밑줄') %>"><u>U</u></button>
+    <button type="button" data-cmd="strikeThrough" class="rb" title="<%= t('취소선') %>"><s>S</s></button>
   </div>
+  <div class="in rich rbody" id="rbody" contenteditable="true" data-ph="<%= t('자유롭게 적어 주세요.') %>"><% if (edit) { %><%- edit.rich ? T.cleanRich(edit.rich).html : T.esc(edit.body || '').replace(/\r?\n/g, '<br>') %><% } %></div>
+  <textarea id="body" hidden><%= edit ? edit.body : '' %></textarea>
+  <% } else { %>
+  <div class="acwrap">
+    <textarea class="in" id="body" data-tags maxlength="2000" placeholder="<%= t('#미카엘의심장 3달 키운 모습이에요. 창이 많이 맑아졌어요.') %>"><%= edit ? edit.body : (preTag ? '#' + preTag + ' ' : '') %></textarea>
+  </div>
+  <% } %>
   <% if (edit && !BD) { %>
   <%# v34.9 (사장님: 「태그 수정도 할 수 있게」) — 지금 붙은 태그를 칩으로 · ✕ = 내용에서 그 #태그를 뺌 · ＋ = 내용 끝에 # 넣고 자동완성 %>
   <div class="etags" id="etags" data-list='<%= JSON.stringify(edit.tagList || []) %>'>

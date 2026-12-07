@@ -2646,5 +2646,175 @@ module.exports = {
   "Ask questions or share anything you like.",
   "欢迎提问或自由分享。",
   "歡迎提問或自由分享。"
+ ],
+ "브리더": [
+  "Breeder",
+  "育种家",
+  "育種家"
+ ],
+ "공식 품종 갤러리에 품종이 등재된 작출자입니다": [
+  "A breeder with varieties listed in the official variety gallery",
+  "在官方品种图库登录品种的育种家",
+  "在官方品種圖庫登錄品種的育種家"
+ ],
+ "작출자 {m} · 등재 품종 {n}개": [
+  "Breeder name {m} · {n} listed varieties",
+  "育种者 {m} · 登录品种 {n} 个",
+  "育種者 {m} · 登錄品種 {n} 個"
+ ],
+ "작출자 {m}": [
+  "Breeder {m}",
+  "育种者 {m}",
+  "育種者 {m}"
+ ],
+ "공식 품종 갤러리에 품종이 1개 이상 등재된 작출자에게 붙습니다 · 활동 등급과 함께 보입니다": [
+  "Given to breeders with at least one variety listed in the official variety gallery · shown next to the activity level",
+  "授予在官方品种图库登录至少 1 个品种的育种家 · 与活动等级一起显示",
+  "授予在官方品種圖庫登錄至少 1 個品種的育種家 · 與活動等級一起顯示"
+ ],
+ "가": [
+  "A",
+  "字",
+  "字"
+ ],
+ "가 크기": [
+  "Size",
+  "字号",
+  "字號"
+ ],
+ "굵게": [
+  "Bold",
+  "加粗",
+  "粗體"
+ ],
+ "기본": [
+  "Default",
+  "默认",
+  "預設"
+ ],
+ "님에게 답글 다는 중": [
+  " — replying",
+  " — 正在回复",
+  " — 正在回覆"
+ ],
+ "답글": [
+  "Reply",
+  "回复",
+  "回覆"
+ ],
+ "밑줄": [
+  "Underline",
+  "下划线",
+  "底線"
+ ],
+ "보통": [
+  "Normal",
+  "正常",
+  "正常"
+ ],
+ "삭제된 댓글입니다.": [
+  "This comment was deleted.",
+  "该评论已删除。",
+  "該留言已刪除。"
+ ],
+ "색": [
+  "Color",
+  "颜色",
+  "顏色"
+ ],
+ "아주 크게": [
+  "Extra large",
+  "特大",
+  "特大"
+ ],
+ "작게": [
+  "Small",
+  "小",
+  "小"
+ ],
+ "취소선": [
+  "Strikethrough",
+  "删除线",
+  "刪除線"
+ ],
+ "크게": [
+  "Large",
+  "大",
+  "大"
+ ],
+ "프로필 사진": [
+  "Profile photo",
+  "头像",
+  "頭像"
+ ],
+ "프로필 사진 바꾸기": [
+  "Change profile photo",
+  "更换头像",
+  "更換頭像"
+ ],
+ "사진 지우기": [
+  "Remove photo",
+  "删除头像",
+  "刪除頭像"
+ ],
+ "프로필 사진을 지우시겠습니까?": [
+  "Remove your profile photo?",
+  "要删除头像吗？",
+  "要刪除頭像嗎？"
+ ],
+ "사진을 열 수 없습니다.": [
+  "Couldn't open the photo.",
+  "无法打开照片。",
+  "無法開啟照片。"
+ ],
+ "말머리·제목·내용을 고칠 수 있습니다. 사진을 누르면 맨 앞 사진이 바뀝니다.": [
+  "You can edit the category, title and text. Tap a photo to make it the first one.",
+  "可以修改分类、标题和内容。点按照片可设为第一张。",
+  "可以修改分類、標題和內容。點按照片可設為第一張。"
+ ],
+ "말머리·제목·내용을 고칠 수 있습니다.": [
+  "You can edit the category, title and text.",
+  "可以修改分类、标题和内容。",
+  "可以修改分類、標題和內容。"
+ ],
+ "{nick}님이 답글을 남겼습니다.": [
+  "{nick} replied to you.",
+  "{nick} 回复了你。",
+  "{nick} 回覆了你。"
+ ],
+ "<b>{nick}</b>님이 회원님의 댓글에 답글을 남겼습니다: “{text}”": [
+  "<b>{nick}</b> replied to your comment: “{text}”",
+  "<b>{nick}</b> 回复了你的评论：“{text}”",
+  "<b>{nick}</b> 回覆了你的留言：「{text}」"
+ ],
+ "답글을 달 댓글이 없습니다. (삭제되었을 수 있습니다)": [
+  "The comment you're replying to is gone (it may have been deleted).",
+  "要回复的评论不存在（可能已删除）。",
+  "要回覆的留言不存在（可能已刪除）。"
+ ],
+ "이 댓글에는 답글을 등록할 수 없습니다.": [
+  "You can't reply to this comment.",
+  "无法回复此评论。",
+  "無法回覆此留言。"
+ ],
+ "내용이 너무 깁니다. 2,000자까지 쓸 수 있습니다.": [
+  "Too long. You can write up to 2,000 characters.",
+  "内容太长，最多 2,000 字。",
+  "內容太長，最多 2,000 字。"
+ ],
+ "사진을 올리지 못했습니다. 다시 해 주세요.": [
+  "Couldn't upload the photo. Please try again.",
+  "照片上传失败，请重试。",
+  "照片上傳失敗，請重試。"
+ ],
+ "사진 파일만 올릴 수 있습니다.": [
+  "Only photo files can be uploaded.",
+  "只能上传照片文件。",
+  "只能上傳照片檔案。"
+ ],
+ "수정": [
+  "Edit",
+  "编辑",
+  "編輯"
  ]
 };

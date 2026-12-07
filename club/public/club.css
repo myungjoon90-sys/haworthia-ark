@@ -49,6 +49,8 @@ img{display:block;max-width:100%}
 .tier.t-gold{background:#FBF0CF;color:#8A6510}
 .tier.t-silver{background:#EEF0F2;color:#59616B}
 .tier.t-bronze{background:#F6E9DF;color:#8A5631}
+.tier.t-breeder{background:#E2F0E3;color:#1F5B2E;box-shadow:inset 0 0 0 1px #A9D3AF}  /* v36.0 🌱 브리더 (방주 갤러리 작출자) */
+.tier + .tier{margin-left:4px}
 .arkb{display:inline-flex;align-items:center;font-size:10px;font-weight:800;letter-spacing:1px;padding:2px 7px;border-radius:5px;background:#101a12;color:var(--gold2)}
 .certb{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#FFF8E6;color:#8A6510;border:1px solid #E9D195}
 .htag{color:var(--green2);font-weight:600}
@@ -308,9 +310,9 @@ label.f{display:block;font-size:13px;font-weight:700;margin:14px 0 6px}
 .cmt .tx small{display:block;font-size:11px;color:var(--sub);margin-top:2px}
 .cmt .tx small button{background:none;border:0;color:var(--sub);font-size:11px;margin-left:8px;text-decoration:underline}
 .cmt.hid{opacity:.45}
-.cform{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--line)}
-.cform input{flex:1;font-size:15px;padding:11px 13px;border-radius:999px;border:1px solid var(--line);background:#FBFAF6;font-family:inherit}
-.cform button{border:0;background:var(--green);color:#fff;font-weight:800;border-radius:999px;padding:0 16px}
+.cform{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--line);align-items:flex-end}
+.cform input,.cform textarea{flex:1;font-size:15px;padding:11px 15px;border-radius:22px;border:1px solid var(--line);background:#FBFAF6;font-family:inherit;line-height:1.45;resize:none;min-height:45px;max-height:160px;overflow-y:auto;display:block;color:var(--ink)}
+.cform button{border:0;background:var(--green);color:#fff;font-weight:800;border-radius:999px;padding:0 16px;height:45px;flex:none}
 
 /* 메뉴(…) */
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80;display:none;align-items:flex-end;justify-content:center}
@@ -697,5 +699,65 @@ html.evpop-on{overflow:hidden}
 .blist b{font-size:14px;word-break:break-all}
 .blist .ph{margin-left:6px;font-size:11.5px;color:var(--sub)}
 .blist small{display:block;margin-top:4px;font-size:11.5px;color:var(--sub)}
+/* v35.9 게시판 줄: 좋아요·댓글 수 늘 보이기 · 5일 안 된 글 NEW */
+.blist .bnew{display:inline-block;margin-left:6px;padding:0 5px;border-radius:5px;background:#E0483E;color:#fff;font-size:10px;font-weight:800;line-height:16px;letter-spacing:.3px;vertical-align:2px}
+.blist .bmeta{display:flex;align-items:center;gap:8px;margin-top:4px}
+.blist .bmeta small{margin-top:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blist .bcnt{display:flex;gap:9px;font-size:12px;font-weight:700;color:#B3AC98;white-space:nowrap}
+.blist .bcnt .on{color:#5b5440}
+.blist .bcnt .on:first-child{color:#E0483E}
 .bhead{margin:2px 2px 10px}
 .bhead h1{font-size:19px;line-height:1.4;margin-top:6px;word-break:break-all}
+
+/* v35.9·v36.0 🌱 브리더 */
+.lvbox .brdl{margin-top:10px;padding-top:9px;border-top:1px dashed #E3DDCB;font-size:12.5px;color:var(--sub);line-height:1.6}
+.lvbox .staffd{font-size:13px;color:var(--sub);margin-top:8px;line-height:1.5}
+.pin .puser .pstf{font-size:11px;margin-left:2px;flex:none}
+.lv.staffl{background:#F3F8F1;box-shadow:inset 0 0 0 1px #CFE3CD}
+
+/* v36.0 대댓글 */
+.cmt.rply{padding-left:26px;border-top:0;padding-top:3px;position:relative}
+.cmt.rply .rl{position:absolute;left:8px;top:8px;color:#B8B09A;font-size:13px}
+.cmt.rply .ava{width:24px;height:24px;font-size:11px}
+.cmt.rply .tx{font-size:13.5px}
+.cmt .tx a.at{color:#2C6E49;font-weight:700;text-decoration:none}
+.cmt .tx small .rbtn{color:#2C6E49;font-weight:800;text-decoration:none}
+.cmt.del .ava{background:#EDE8DA;color:#B8B09A}
+.cmt .cdel{font-size:13px;color:#A49E8A}
+.rbar{display:flex;align-items:center;margin:0 14px;padding:7px 10px;background:#EEF3EA;border-radius:9px 9px 0 0;font-size:12px;color:#2C6E49}
+.rbar span{flex:1}
+.rbar[hidden]{display:none}
+.rbar button{border:0;background:none;color:#8a8470;font-size:14px;padding:0 4px}
+
+/* v36.0 프로필 아이콘 사진 */
+.ava.img,.av.img{background:#EDE8DA;overflow:hidden;padding:0}
+.ava.img img,.av.img img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.ava.avup{position:relative;cursor:pointer;overflow:visible}
+.ava.avup .cam{position:absolute;right:-3px;bottom:-3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;font-size:12px}
+.ava.avup.img img{border-radius:50%}
+
+/* v36.0 게시판 글 꾸미기 (쓰기 도구 줄 · 보기) */
+.rtool{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;padding:7px 8px;position:sticky;top:0;z-index:5}
+.rtool .rb{min-width:34px;height:32px;border-radius:8px;border:1px solid #E6E0CF;background:#fff;padding:0 9px;font-weight:700;font-size:13px;color:var(--ink);font-family:inherit}
+.rtool .rb.on{background:var(--green);color:#fff;border-color:var(--green)}
+.rtool .rdd{position:relative}
+.rtool .rpop{display:none;position:absolute;top:36px;left:0;z-index:9;background:#fff;border:1px solid #E6E0CF;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.12);padding:4px;min-width:130px;white-space:nowrap}
+.rtool .rpop.open{display:block}
+.rtool .rpop button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;border-radius:7px;font-family:inherit;color:var(--ink)}
+.rtool .rpop button:active{background:#EEF3EA}
+.rtool .rpop .z1{font-size:12px}.rtool .rpop .z2{font-size:15px}.rtool .rpop .z3{font-size:19px;font-weight:700}.rtool .rpop .z4{font-size:24px;font-weight:700}
+.rtool .rcol{display:none;grid-template-columns:repeat(7,26px);gap:5px;min-width:0;padding:7px}
+.rtool .rcol.open{display:grid}
+.rtool .rcol button{width:26px;height:26px;border-radius:50%;padding:0;border:2px solid #fff;box-shadow:0 0 0 1px #E6E0CF}
+.rtool .cu{border-bottom:3px solid #D23B2F;line-height:1}
+.rbody{border-radius:0 0 12px 12px !important;min-height:180px;max-height:none;line-height:1.7;font-size:15px;outline:none;overflow-wrap:anywhere;white-space:pre-wrap;background:#fff}
+.rbody:empty:before{content:attr(data-ph);color:#A49E8A}
+.rich p{margin:0}
+.rich .fs-s{font-size:.82em}.rich .fs-l{font-size:1.25em}.rich .fs-xl{font-size:1.6em;line-height:1.35}
+.rich .fc-red{color:#D23B2F}.rich .fc-orange{color:#D9822B}.rich .fc-green{color:#2C6E49}.rich .fc-blue{color:#2C5F88}.rich .fc-purple{color:#7A4E9A}.rich .fc-gray{color:#8A8470}
+.rbody font[size="1"],.rbody font[size="2"]{font-size:.82em}.rbody font[size="4"],.rbody font[size="5"]{font-size:1.25em}.rbody font[size="6"],.rbody font[size="7"]{font-size:1.6em}
+/* v36.0 게시판 글: 제목 옆 수정·삭제 · 본문 먼저 */
+.bhead .bown{display:flex;gap:6px;margin-top:8px}
+.bhead .bown a,.bhead .bown button{font-size:12.5px;font-weight:700;padding:5px 11px;border-radius:999px;border:1px solid #E6E0CF;background:#fff;color:#5b5440;text-decoration:none;font-family:inherit}
+.bhead .bown .dng{color:#C0392B}
+.card .body.bfirst{padding:4px 14px 12px;font-size:15.5px;line-height:1.75}

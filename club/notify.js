@@ -41,6 +41,7 @@ function makeNotify({ db, q, T, I18N, DEV }) {
     const nick = n.actor_nick || '';
     switch (n.kind) {
       case 'comment': return { title: t('{nick}님이 댓글을 남겼습니다.', { nick }), body: snippet(n.comment_body, 80), url: `p/${n.post_id}#c${n.comment_id}` };
+      case 'reply': return { title: t('{nick}님이 답글을 남겼습니다.', { nick }), body: snippet(n.comment_body, 80), url: `p/${n.post_id}#c${n.comment_id}` };   // v36.0 대댓글
       case 'like': return { title: t('{nick}님이 회원님의 게시물을 좋아합니다.', { nick }), body: snippet(n.post_body, 60), url: `p/${n.post_id}` };
       case 'follow': return { title: t('{nick}님이 회원님을 팔로우합니다.', { nick }), body: t('온실 바로가기'), url: `u/${encodeURIComponent(nick)}` };
       case 'newpost': return { title: t('{nick}님의 새 사진', { nick }), body: snippet(n.post_body, 80), url: `p/${n.post_id}` };

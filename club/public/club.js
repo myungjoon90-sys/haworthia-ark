@@ -195,18 +195,66 @@
   });
 
   // ---- 댓글 ----
+  // v36.0 프로필 아이콘 사진: 가운데 정사각으로 잘라 320px JPEG 로 보냄
+  var avf = $('#avfile');
+  if (avf) avf.addEventListener('change', function () {
+    var f = avf.files && avf.files[0]; if (!f) return;
+    var img = new Image(), url = URL.createObjectURL(f);
+    img.onload = function () {
+      var s = Math.min(img.naturalWidth, img.naturalHeight), N = 320, cv = document.createElement('canvas'); cv.width = N; cv.height = N;
+      var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, N, N);
+      cx.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, N, N);
+      URL.revokeObjectURL(url);
+      cv.toBlob(function (bl) {
+        var fd = new FormData(); fd.append('f', bl, 'avatar.jpg');
+        toast(L('올리는 중…'));
+        fetch(B + '/api/me/avatar', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
+          if (!r.ok) return toast(r.error || L('실패했습니다.'));
+          location.reload();
+        }).catch(function () { toast(L('인터넷 연결을 확인해 주세요.')); });
+      }, 'image/jpeg', 0.88);
+    };
+    img.onerror = function () { toast(L('사진을 열 수 없습니다.')); };
+    img.src = url;
+  });
+
   var cf = $('#cform');
-  if (cf && !LOGGED) $('input', cf).addEventListener('click', needLogin);
+  var cta = cf ? $('textarea', cf) : null;
+  if (cf && !LOGGED) cta.addEventListener('click', needLogin);
+  // v36.0 대댓글: 「답글」 → 아래 칸이 그 댓글에 다는 답글로 (✕ 로 취소)
+  var replyTo = 0;
+  function setReply(id, nick) {
+    replyTo = id || 0; var rb = $('#rbar'); if (!rb) return;
+    rb.hidden = !replyTo; $('#rbarnick').textContent = nick || '';
+    if (replyTo) { cta.focus(); cf.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-reply]'); if (!b) return;
+    if (needLogin()) return;
+    setReply(parseInt(b.getAttribute('data-reply'), 10), b.getAttribute('data-nick'));
+  });
+  if ($('#rbarx')) $('#rbarx').addEventListener('click', function () { setReply(0); });
+  // v36.0 댓글 칸 여러 줄: 글자만큼 늘어남 · PC 는 Enter 등록 / Shift+Enter 줄바꿈 · 폰은 줄바꿈 키 = 줄바꿈 (등록 버튼으로)
+  function grow() { cta.style.height = 'auto'; cta.style.height = Math.min(cta.scrollHeight, 160) + 'px'; }
+  var TOUCH = window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+  if (cta) {
+    cta.addEventListener('input', grow);
+    cta.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229 || TOUCH) return;
+      e.preventDefault(); if (cf.requestSubmit) cf.requestSubmit(); else cf.dispatchEvent(new Event('submit', { cancelable: true }));
+    });
+  }
   if (cf) cf.addEventListener('submit', function (e) {
     e.preventDefault();
     if (needLogin()) return;
-    var inp = $('input', cf); var v = inp.value.trim();
+    var v = cta.value.replace(/\n{3,}/g, '\n\n').trim();
     if (!v) return;
-    var btn = $('button', cf); btn.disabled = true;
-    api('/api/posts/' + cf.getAttribute('data-post') + '/comments', { body: v }).then(function (r) {
+    var btn = $('button', cf); if (btn.disabled) return; btn.disabled = true;
+    var body = { body: v }; if (replyTo) body.parent_id = replyTo;
+    api('/api/posts/' + cf.getAttribute('data-post') + '/comments', body).then(function (r) {
       btn.disabled = false;
       if (!r.ok) return toast(r.error);
-      location.reload();
+      location.hash = r.id ? '#c' + r.id : ''; location.reload();
     });
   });
 
@@ -602,6 +650,40 @@
       drawTags();
     }
 
+    // v36.0 게시판 글 꾸미기 — 굵게 · 크기 4단계 · 색 7가지 · 밑줄 · 취소선 (서버에서 허용한 꾸밈만 남김)
+    var rbody = $('#rbody'), rtool = $('#rtool');
+    if (rbody && rtool) {
+      try { document.execCommand('styleWithCSS', false, false); } catch (x) {}
+      var savedRange = null;
+      function keepSel() { var sel = window.getSelection(); if (sel.rangeCount && rbody.contains(sel.anchorNode)) savedRange = sel.getRangeAt(0).cloneRange(); }
+      function backSel() { rbody.focus(); if (savedRange) { var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(savedRange); } }
+      document.addEventListener('selectionchange', function () {
+        keepSel();
+        if (!rbody.contains(document.activeElement) && document.activeElement !== rbody) return;
+        $$('[data-cmd]', rtool).forEach(function (b) { var on = false; try { on = document.queryCommandState(b.getAttribute('data-cmd')); } catch (x) {} b.classList.toggle('on', !!on); });
+      });
+      rtool.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) e.preventDefault(); });   // 버튼을 눌러도 고른 글자가 풀리지 않게
+      rtool.addEventListener('mousedown', function (e) { if (e.target.closest('button')) e.preventDefault(); });
+      function closePops() { $$('.rpop', rtool).forEach(function (x) { x.classList.remove('open'); }); }
+      rtool.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        if (b.hasAttribute('data-open')) { var pp = $('#' + b.getAttribute('data-open')); var was = pp.classList.contains('open'); closePops(); if (!was) pp.classList.add('open'); return; }
+        backSel();
+        if (b.hasAttribute('data-cmd')) document.execCommand(b.getAttribute('data-cmd'), false, null);
+        else if (b.hasAttribute('data-size')) document.execCommand('fontSize', false, b.getAttribute('data-size'));
+        else if (b.hasAttribute('data-color')) document.execCommand('foreColor', false, b.getAttribute('data-color') || '#2b2a24');
+        closePops(); keepSel();
+      });
+      document.addEventListener('click', function (e) { if (!e.target.closest('#rtool')) closePops(); });
+      // 붙여넣기는 글자만 (다른 곳의 글꼴·표·그림이 따라오지 않게)
+      rbody.addEventListener('paste', function (e) {
+        var tx = (e.clipboardData || window.clipboardData).getData('text/plain'); if (tx == null) return;
+        e.preventDefault(); document.execCommand('insertText', false, tx);
+      });
+      rbody.addEventListener('drop', function (e) { e.preventDefault(); });
+    }
+    function richText() { return rbody ? String(rbody.innerText || '').replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trim() : null; }
+
     // v35.8 게시판 말머리
     var bcat = $('#bcat');
     if (bcat) bcat.addEventListener('click', function (e) {
@@ -611,6 +693,7 @@
     });
     wf.addEventListener('submit', function (e) {
       e.preventDefault();
+      if (rbody) { $('#body').value = richText(); if ($('#body').value.length > 2000) { var er0 = $('#werr'); er0.textContent = L('내용이 너무 깁니다. 2,000자까지 쓸 수 있습니다.'); er0.style.display = 'block'; return; } }
       var body = $('#body').value.trim();
       var editId = wf.getAttribute('data-edit');
       var err = $('#werr'); err.style.display = 'none';
@@ -619,7 +702,7 @@
       if (bd && !body && !shots.length) { err.textContent = L('내용을 입력해 주세요.'); err.style.display = 'block'; return; }
       var fd = new FormData();
       fd.append('body', body);
-      if (bd) { fd.append('board', bd); fd.append('title', bt); }
+      if (bd) { fd.append('board', bd); fd.append('title', bt); if (rbody) fd.append('rich', rbody.innerHTML); }
       fd.append('species', spChoice || ''); fd.append('species_pick', spManual ? 'user' : 'auto');
       if (plantId === 'new') {
         var nm = $('#newplantname').value.trim();
@@ -629,7 +712,7 @@
       var btn = $('#wsubmit'); btn.disabled = true;
       if (editId) {
         var o = { body: body, species: spChoice || '', species_pick: spManual ? 'user' : 'auto' };
-        if (bd) { o.board = bd; o.title = bt; }
+        if (bd) { o.board = bd; o.title = bt; if (rbody) o.rich = rbody.innerHTML; }
         if (eth) o.order = $$('[data-ph]', eth).map(function (x) { return x.getAttribute('data-ph'); }).join(',');
         if (plantId === 'new') o.new_plant = $('#newplantname').value.trim(); else if (plantId) o.plant_id = plantId;
         btn.textContent = L('저장하는 중…');

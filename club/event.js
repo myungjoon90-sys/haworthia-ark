@@ -72,7 +72,7 @@ function makeEvent({ q, now }) {
     const t1 = Math.min(c.end, now());
     if (!c.start || t1 < c.start) return [];
     const excl = new Set((c.exclude || []).map(Number));
-    for (const u of q('SELECT id FROM users WHERE blocked=1').all()) excl.add(u.id);
+    for (const u of q("SELECT id FROM users WHERE blocked=1 OR staff<>''").all()) excl.add(u.id);   // v35.9 🌱 브리더(운영 계정)는 순위에서 빠짐
     const S = new Map();
     const get = (id) => { let s = S.get(id); if (!s) { s = { userId: id, pts: 0, posts: 0, cmts: 0, lastAt: 0, dp: new Map(), dc: new Map(), dpc: new Set() }; S.set(id, s); } return s; };
     const posts = q(`SELECT p.id, p.user_id, p.created_at FROM posts p

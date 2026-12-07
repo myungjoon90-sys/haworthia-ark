@@ -2,7 +2,9 @@
 <div style="padding-top:6px"></div>
 <% if (c.board) { %>
 <%# v35.8 게시판 글: 말머리 · 제목 %>
-<div class="bhead"><a class="hd hd-<%= c.board %>" href="<%= B %>/board?c=<%= c.board %>">💬 <%= t('게시판') %> · <%= t(c.catName) %></a><h1><%= c.btitle %></h1></div>
+<div class="bhead"><a class="hd hd-<%= c.board %>" href="<%= B %>/board?c=<%= c.board %>">💬 <%= t('게시판') %> · <%= t(c.catName) %></a><h1><%= c.btitle %></h1>
+<%# v36.0 (사장님: 「게시판 글 수정도 가능하게」) — 내 글이면 제목 아래 바로 보이게 (전에는 ⋯ 메뉴 안) %>
+<% if (c.mine) { %><div class="bown"><a href="<%= B %>/write?edit=<%= c.id %>">✏ <%= t('수정') %></a><button class="dng" type="button" data-act="/api/posts/<%= c.id %>/delete" data-confirm="<%= t('이 게시물을 삭제하시겠습니까?') %>" data-go="/board">🗑 <%= t('삭제') %></button></div><% } %></div>
 <% } %>
 <%- include('_card', { c: c, full: true, followBtn: !(me && me.id === c.user.id) && !followingAuthor }) %>
 <div style="display:<%= c.board ? 'none' : 'flex' %>;align-items:center;gap:8px;flex-wrap:wrap;margin:-2px 2px 8px">
@@ -52,22 +54,16 @@
   <div style="padding:14px 14px 4px;font-weight:800"><%= t('댓글') %> <%= cmts.filter(function (x) { return !x.hidden; }).length %></div>
   <div class="cmts">
     <% if (!cmts.length) { %><div class="hint" style="padding:8px 0 4px"><%= t('첫 댓글을 남겨 주세요.') %></div><% } %>
-    <% cmts.forEach(function (m) { %>
-    <div class="cmt <%= m.hidden ? 'hid' : '' %>" id="c<%= m.id %>">
-      <a class="ava" href="<%= B %>/u/<%= encodeURIComponent(m.nick || '') %>"><%= String(m.nick || '?').slice(0,1) %></a>
-      <div class="tx"><b><a href="<%= B %>/u/<%= encodeURIComponent(m.nick || '') %>"><%= m.nick || t('(탈퇴)') %></a></b><%- include('_badges', { u: { tier: m.tier, ark_no: m.ark_no } }) %>
-        <div><%- T.renderBody(m.body, B) %></div>
-        <small><%= ago(m.created_at) %>
-          <% if (me && me.id === m.user_id) { %><button data-act="/api/comments/<%= m.id %>/delete" data-confirm="<%= t('댓글을 삭제하시겠습니까?') %>" data-go="reload"><%= t('삭제') %></button>
-          <% } else if (me) { %><button data-act="/api/report" data-body='{"comment_id":<%= m.id %>}' data-prompt="<%= t('신고 사유') %>" data-prompt-key="reason" data-done="<%= t('신고가 접수되었습니다.') %>"><%= t('신고') %></button><% } %>
-          <% if (isAdmin) { %><button data-act="/api/admin/comment-hide" data-body='{"comment_id":<%= m.id %>,"hidden":<%= m.hidden ? 0 : 1 %>}' data-go="reload"><%= m.hidden ? '숨김 풀기' : '숨기기' %></button><% } %>
-        </small>
-      </div>
-    </div>
+    <%# v36.0 대댓글: 맨 위 댓글 → 그 아래 답글(ㄴ 들여쓰기, @닉네임) %>
+    <% tops.forEach(function (m) { %>
+    <%- include('_cmt', { m: m, reply: false }) %>
+    <% m.replies.forEach(function (r) { %><%- include('_cmt', { m: r, reply: true }) %><% }); %>
     <% }); %>
   </div>
+  <%# v36.0 답글 다는 중 표시 · 댓글 칸은 여러 줄 (PC: Enter 등록 · Shift+Enter 줄바꿈 / 폰: 줄바꿈 키 = 줄바꿈, 등록 버튼으로) %>
+  <div class="rbar" id="rbar" hidden><span>↳ <b id="rbarnick"></b><%= t('님에게 답글 다는 중') %></span><button type="button" id="rbarx" aria-label="<%= t('취소') %>">✕</button></div>
   <form class="cform" id="cform" data-post="<%= c.id %>">
-    <input type="text" maxlength="500" placeholder="<%= me ? t('댓글 입력… (#품종명 사용 가능)') : t('로그인 후 댓글 작성') %>" <%= me ? '' : 'readonly' %>>
+    <textarea rows="1" maxlength="500" placeholder="<%= me ? t('댓글 입력… (#품종명 사용 가능)') : t('로그인 후 댓글 작성') %>" <%= me ? '' : 'readonly' %>></textarea>
     <button type="submit"><%= t('등록') %></button>
   </form>
 </section>

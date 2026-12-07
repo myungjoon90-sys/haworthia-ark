@@ -23,7 +23,7 @@
 <% if (st.phase !== 'soon') { %>
 <% if (me && my) { %>
 <div class="ev-my">
-  <div class="row"><span class="av"><%= me.nick.slice(0, 1) %></span><div><b><%= me.nick %></b><div class="sub"><%= t('내 점수 {n}점', { n: my.me ? my.me.pts : 0 }) %></div></div>
+  <div class="row"><span class="av<%= AVC(me.id) %>"><%- AVI(me.id, me.nick) %></span><div><b><%= me.nick %></b><div class="sub"><%= t('내 점수 {n}점', { n: my.me ? my.me.pts : 0 }) %></div></div>
     <span class="rk"><%= my.me ? t('{n}위', { n: my.me.rank }) : '—' %></span></div>
   <div class="bd"><span><b><%= my.me ? my.me.posts : 0 %></b><%= t('게시물 ×{n}점', { n: c.postPt }) %></span><span><b><%= my.me ? my.me.cmts : 0 %></b><%= t('댓글 ×{n}점', { n: c.cmtPt }) %></span>
     <span><b><%= my.inPrize ? '🎁' : '+' + my.need %></b><%= my.inPrize ? t('수상 순위') : t('{n}위 이내까지', { n: my.slots }) %></span></div>
@@ -40,11 +40,11 @@
 <div class="ev-list">
   <% show.forEach(function (r, i) { %>
   <% if (i === st.prizes.length && i > 0) { %><div class="r cut"><%= t('─ 여기까지 수상 ─') %></div><% } %>
-  <a class="r<%= me && r.userId === me.id ? ' me' : '' %>" href="<%= B %>/u/<%= encodeURIComponent(r.nick) %>"><span class="n"><%= r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : r.rank %></span><span class="av"><%= r.nick.slice(0, 1) %></span>
+  <a class="r<%= me && r.userId === me.id ? ' me' : '' %>" href="<%= B %>/u/<%= encodeURIComponent(r.nick) %>"><span class="n"><%= r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : r.rank %></span><span class="av<%= AVC(r.userId) %>"><%- AVI(r.userId, r.nick) %></span>
     <span class="nm"><b><%= r.nick %></b><% if (r.prize) { %><em><%= P(r.prize) %></em><% } %></span><span class="p"><%= t('{n}점', { n: r.pts }) %><small><%= t('게시물 {a} · 댓글 {b}', { a: r.posts, b: r.cmts }) %></small></span></a>
   <% }); %>
   <% if (meRow) { %><div class="r cut">⋯</div>
-  <div class="r me"><span class="n"><%= meRow.rank %></span><span class="av"><%= meRow.nick.slice(0, 1) %></span><span class="nm"><b><%= meRow.nick %></b></span><span class="p"><%= t('{n}점', { n: meRow.pts }) %><small><%= t('게시물 {a} · 댓글 {b}', { a: meRow.posts, b: meRow.cmts }) %></small></span></div><% } %>
+  <div class="r me"><span class="n"><%= meRow.rank %></span><span class="av<%= AVC(meRow.userId) %>"><%- AVI(meRow.userId, meRow.nick) %></span><span class="nm"><b><%= meRow.nick %></b></span><span class="p"><%= t('{n}점', { n: meRow.pts }) %><small><%= t('게시물 {a} · 댓글 {b}', { a: meRow.posts, b: meRow.cmts }) %></small></span></div><% } %>
 </div>
 <% if (st.phase === 'live' && st.rows.length < st.prizes.length) { %><p class="ev-note"><%= t('수상 인원은 {n}명이며 현재 {m}명만 점수가 있습니다. 지금 참여하시면 바로 순위에 오릅니다.', { n: st.prizes.length, m: st.rows.length }) %></p><% } %>
 <% } %>
