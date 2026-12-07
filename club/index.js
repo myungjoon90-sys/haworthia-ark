@@ -23,7 +23,7 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-11';  // v33.4 앱 아이콘 = 루미너스 사진 — 폰이 새 아이콘·sw 를 받도록
+const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----
 //  글 = 숨김·삭제 안 된 내 글 / 댓글 = 남의 글에 단 댓글 (내 글에 단 것·숨김·삭제 제외)
@@ -160,7 +160,8 @@ function mountClub(app, deps) {
   // 번역이 빠진 문장 모으기 (시험 모드에서 /club/_missing 으로 확인)
   const MISSING = DEV ? new Set() : null;
   // 화면 스크립트(club.js)에서 쓰는 문장
-  const JS_KEYS = ['불러오는 중…', '더 보기', '주소를 복사했습니다.', '실패했습니다.', '사진은 10장까지 올릴 수 있습니다.', '대표', '삭제',
+  const JS_KEYS = ['이용약관 동의', '게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.', '이용약관 보기', '취소', '동의합니다',
+    '불러오는 중…', '더 보기', '주소를 복사했습니다.', '실패했습니다.', '사진은 10장까지 올릴 수 있습니다.', '대표', '삭제',
     '{n}/10장', '새 식물 이름을 입력해 주세요.', '저장하는 중…', '저장', '사진 또는 내용을 입력해 주세요.', '올리는 중… {p}%', '등록', '서버 응답 오류',
     '인터넷 연결을 확인해 주세요.', '올리는 중…', '보내는 중…', '인증번호 받기', '시험 모드: 인증번호 {code}', '방주 멤버로 확인되었습니다 ✦',
     '보증서 확인 중…', '보증서 연결하기', '🛡 정품으로 연결되었습니다 ({how})', '연결 신청이 접수되었습니다. 운영자 확인 후 🛡 배지가 붙습니다.',
@@ -212,6 +213,16 @@ function mountClub(app, deps) {
     return true;
   }
   function needAdmin(req, res) { if (!req.isAdmin) { fail(res, 403, '운영자만 할 수 있습니다.'); return false; } return true; }
+  // v33.6 이용약관: 처음 글·댓글을 등록할 때 동의를 받는다 (가입할 때 동의한 분은 바로 통과)
+  function needTerms(req, res) {
+    if (req.user.terms_at) return true;
+    const t = res.locals.t, m = '이용약관에 동의해 주세요.';
+    res.status(428).json({ ok: false, need: 'terms', error: t ? t(m) : m });
+    return false;
+  }
+  // v33.6 회원 차단: 내가 차단한 회원 / 나를 차단한 회원
+  function blockedIds(uid) { return uid ? new Set(q('SELECT blocked_id FROM blocks WHERE blocker_id=?').all(uid).map((x) => x.blocked_id)) : new Set(); }
+  function isBlocked(blocker, blocked) { return !!(blocker && blocked && q('SELECT 1 FROM blocks WHERE blocker_id=? AND blocked_id=?').get(blocker, blocked)); }
   function loginRedirect(req, res) { return res.redirect(req.B + '/login?next=' + encodeURIComponent(req.B + req.url)); }
 
   // ---- 간단한 횟수 제한 (메모리) ----
@@ -489,9 +500,11 @@ function mountClub(app, deps) {
       if (p.plant_id && !plants.has(p.plant_id)) plants.set(p.plant_id, q('SELECT id,name,cert_status,cert_no,tag_key,deleted FROM plants WHERE id=?').get(p.plant_id));
     }
     withTiers([...users.values()]);
+    const blk = blockedIds(viewer && viewer.id);   // v33.6 내가 차단한 회원의 글은 안 보임
     const out = [];
     for (const id of ids) {
       const p = byId.get(id); if (!p) continue;
+      if (blk.has(p.user_id)) continue;
       const u = users.get(p.user_id);
       const pl = p.plant_id ? plants.get(p.plant_id) : null;
       out.push({
@@ -577,9 +590,14 @@ function mountClub(app, deps) {
     const id = parseInt(req.params.id, 10);
     const p = q('SELECT * FROM posts WHERE id=? AND deleted=0').get(id);
     if (!p || (p.hidden && !canSeeHidden(req) && !(req.user && req.user.id === p.user_id))) return res.status(404), page(res, 'msg', { title: '게시물을 찾을 수 없습니다', msg: '삭제되었거나 숨김 처리된 게시물입니다.' });
+    if (req.user && isBlocked(req.user.id, p.user_id)) {
+      const bu = q('SELECT nick FROM users WHERE id=?').get(p.user_id) || { nick: '' };
+      return page(res, 'msg', { title: '차단한 회원의 게시물입니다', msg: req.t('{nick}님을 차단하여 이 게시물이 보이지 않습니다. 차단은 설정 화면에서 해제할 수 있습니다.', { nick: bu.nick }) });
+    }
     if (!p.hidden) countView(req, p);
     const [c] = cards([id], req.user);
-    const cmts = q(`SELECT c.*, u.nick, u.ark_no FROM comments c LEFT JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND c.deleted=0 ${req.isAdmin ? '' : 'AND c.hidden=0'} ORDER BY c.id`).all(id);
+    const blk = blockedIds(req.user && req.user.id);
+    const cmts = q(`SELECT c.*, u.nick, u.ark_no FROM comments c LEFT JOIN users u ON u.id=c.user_id WHERE c.post_id=? AND c.deleted=0 ${req.isAdmin ? '' : 'AND c.hidden=0'} ORDER BY c.id`).all(id).filter((x) => !blk.has(x.user_id));
     const ws = cmts.map((x) => ({ id: x.user_id, ref: x }));
     withTiers(ws).forEach((w) => { w.ref.tier = w.tier; });
     const pins = req.isAdmin ? c.tags.map((t) => ({ key: t.key, label: t.label, pinned: (q('SELECT pinned_post FROM tags WHERE key=?').get(t.key) || {}).pinned_post === id })) : [];
@@ -718,7 +736,8 @@ function mountClub(app, deps) {
     const nickNext = own ? nickNextAt(u) : 0;
     const fol = followCounts(u.id);
     const iFollow = !!(req.user && !own && q('SELECT 1 FROM follows WHERE follower_id=? AND followee_id=?').get(req.user.id, u.id));
-    page(res, 'user', { u, own, plants, list, more, next, stats, TIERS, diaries, fol, iFollow, nickLocked: nickNext > now(), nickNextDate: nickNext ? T.ymd(nickNext) : '',
+    const iBlock = !!(req.user && !own && isBlocked(req.user.id, u.id));
+    page(res, 'user', { u, own, plants, list, more, next, stats, TIERS, diaries, fol, iFollow, iBlock, nickLocked: nickNext > now(), nickNextDate: nickNext ? T.ymd(nickNext) : '',
       title: own ? '내 온실' : req.t('{nick}님의 온실', { nick: u.nick }), rawTitle: !own });
   });
 
@@ -999,6 +1018,7 @@ self.addEventListener('fetch',e=>{
     const phone = readSignup(req.body.signup);
     if (!phone) return fail(res, 400, '인증 시간이 초과되었습니다. 처음부터 다시 진행해 주세요.');
     if (!req.body.agree) return fail(res, 400, '개인정보 수집·이용에 동의해 주세요.');
+    if (!req.body.agree_terms) return fail(res, 400, '이용약관에 동의해 주세요.');
     const n = T.checkNick(req.body.nick);
     if (n.error) return fail(res, 400, n.error);
     if (q('SELECT 1 FROM users WHERE nick_key=?').get(n.key)) return fail(res, 409, '이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.');
@@ -1007,9 +1027,9 @@ self.addEventListener('fetch',e=>{
     if (!u) {
       const kid = readKakao(req.body.kakao);
       const kk = kid && !q('SELECT 1 FROM users WHERE kakao_id=?').get(kid) ? kid : '';
-      const info = q('INSERT INTO users(phone,nick,nick_key,created_at,kakao_id) VALUES(?,?,?,?,?)').run(phone, n.nick, n.key, now(), kk);
+      const info = q('INSERT INTO users(phone,nick,nick_key,created_at,kakao_id,terms_at) VALUES(?,?,?,?,?,?)').run(phone, n.nick, n.key, now(), kk, now());
       u = q('SELECT * FROM users WHERE id=?').get(Number(info.lastInsertRowid));
-    }
+    } else if (!u.terms_at) q('UPDATE users SET terms_at=? WHERE id=?').run(now(), u.id);
     newSession(req, res, u.id, req.isAdmin);
     await arkMemberCheck(u, true);
     res.json({ ok: true, nick: u.nick, ark: !!u.ark_no });
@@ -1081,7 +1101,8 @@ self.addEventListener('fetch',e=>{
   // ---- ⚙ 설정 (휴대폰 번호 · 카카오 연결 · 개인정보처리방침 · 탈퇴) ----
   r.get('/settings', (req, res) => {
     if (!req.user) return loginRedirect(req, res);
-    page(res, 'settings', { title: '설정', phoneMasked: T.maskPhone(req.user.phone), kakaoLinked: !!req.user.kakao_id, k: String(req.query.k || ''), kerr: String(req.query.kerr || '') });
+    const blockedUsers = q('SELECT u.nick, b.created_at FROM blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC').all(req.user.id);
+    page(res, 'settings', { title: '설정', phoneMasked: T.maskPhone(req.user.phone), kakaoLinked: !!req.user.kakao_id, k: String(req.query.k || ''), kerr: String(req.query.kerr || ''), blockedUsers });
   });
   r.post('/api/me/kakao-unlink', (req, res) => {
     if (!needUser(req, res)) return;
@@ -1156,6 +1177,16 @@ self.addEventListener('fetch',e=>{
     try { c = JSON.parse((q("SELECT v FROM kv WHERE k='privacy'").get() || {}).v || '{}'); } catch (e) { c = {}; }
     return Object.assign({}, PRIVACY_DEF, c);
   }
+  // v33.6 이용약관 (구글 플레이 UGC 정책: 약관 공개 + 글 올리기 전 동의)
+  r.get('/terms', (req, res) => {
+    page(res, 'terms', { title: '이용약관', pv: privacyCfg(), siteUrl: originOf(req) + req.B });
+  });
+  r.post('/api/terms/agree', (req, res) => {
+    if (!needUser(req, res)) return;
+    if (!req.user.terms_at) q('UPDATE users SET terms_at=? WHERE id=?').run(now(), req.user.id);
+    res.json({ ok: true });
+  });
+
   r.get('/privacy', (req, res) => {
     page(res, 'privacy', { title: '개인정보처리방침', pv: privacyCfg(), kakaoOn: kakaoOn(), siteUrl: originOf(req) + req.B });
   });
@@ -1243,6 +1274,7 @@ self.addEventListener('fetch',e=>{
     const files = req.files || [];
     try {
       if (!needUser(req, res)) return dropFiles(files);
+      if (!needTerms(req, res)) return dropFiles(files);
       await arkData(2500);
       const body = String(req.body.body || '').trim().slice(0, 2000);
       const full = {}, thumb = {};
@@ -1326,8 +1358,10 @@ self.addEventListener('fetch',e=>{
 
   r.post('/api/posts/:id/comments', (req, res) => {
     if (!needUser(req, res)) return;
+    if (!needTerms(req, res)) return;
     const p = q(`SELECT id, user_id FROM posts p WHERE id=? AND ${VISIBLE}`).get(parseInt(req.params.id, 10));
     if (!p) return fail(res, 404, '게시물이 없습니다.');
+    if (isBlocked(p.user_id, req.user.id)) return fail(res, 403, '이 게시물에는 댓글을 등록할 수 없습니다.');
     const body = String(req.body.body || '').trim().slice(0, 500);
     if (!body) return fail(res, 400, '댓글을 입력해 주세요.');
     if (limited('cmt:' + req.user.id, 100, DAY)) return fail(res, 429, '하루 댓글 작성 한도를 초과했습니다.');
@@ -1361,6 +1395,7 @@ self.addEventListener('fetch',e=>{
     if (!u) return fail(res, 404, '회원을 찾을 수 없습니다');
     if (u.id === req.user.id) return fail(res, 400, '본인은 팔로우할 수 없습니다.');
     const had = q('SELECT 1 FROM follows WHERE follower_id=? AND followee_id=?').get(req.user.id, u.id);
+    if (!had && (isBlocked(req.user.id, u.id) || isBlocked(u.id, req.user.id))) return fail(res, 403, '이 회원은 팔로우할 수 없습니다.');
     const fk = `follow:${u.id}:${req.user.id}`;
     const want = req.body.on === undefined ? !had : !!req.body.on;
     if (want && !had) {
@@ -1430,14 +1465,38 @@ self.addEventListener('fetch',e=>{
     res.type('image/svg+xml').set('Cache-Control', 'public, max-age=86400').send(svg);
   });
 
+  // v33.6 회원 차단 (구글 플레이 UGC 정책): 차단하면 서로 팔로우가 풀리고, 그 회원의 글·댓글·알림이 나에게 보이지 않음
+  r.post('/api/block', (req, res) => {
+    if (!needUser(req, res)) return;
+    const u = q('SELECT id, nick FROM users WHERE nick_key=?').get(String(req.body.nick || '').toLowerCase());
+    if (!u) return fail(res, 404, '회원을 찾을 수 없습니다');
+    if (u.id === req.user.id) return fail(res, 400, '본인은 차단할 수 없습니다.');
+    if (limited('block:' + req.user.id, 100, DAY)) return fail(res, 429, '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.');
+    tx(db, () => {
+      q('INSERT OR IGNORE INTO blocks(blocker_id,blocked_id,created_at) VALUES(?,?,?)').run(req.user.id, u.id, now());
+      q('DELETE FROM follows WHERE (follower_id=? AND followee_id=?) OR (follower_id=? AND followee_id=?)').run(req.user.id, u.id, u.id, req.user.id);
+      q('DELETE FROM notifs WHERE user_id=? AND actor_id=?').run(req.user.id, u.id);
+    });
+    res.json({ ok: true });
+  });
+  r.post('/api/unblock', (req, res) => {
+    if (!needUser(req, res)) return;
+    const u = q('SELECT id FROM users WHERE nick_key=?').get(String(req.body.nick || '').toLowerCase());
+    if (u) q('DELETE FROM blocks WHERE blocker_id=? AND blocked_id=?').run(req.user.id, u.id);
+    res.json({ ok: true });
+  });
+
   r.post('/api/report', (req, res) => {
     if (!needUser(req, res)) return;
     const postId = parseInt(req.body.post_id, 10) || null;
     const cmtId = parseInt(req.body.comment_id, 10) || null;
-    if (!postId && !cmtId) return fail(res, 400, '무엇을 신고하는지 알 수 없습니다.');
+    const tu = req.body.user ? q('SELECT id, nick FROM users WHERE nick_key=?').get(String(req.body.user).toLowerCase()) : null;   // v33.6 회원 신고
+    if (!postId && !cmtId && !tu) return fail(res, 400, '무엇을 신고하는지 알 수 없습니다.');
+    if (tu && tu.id === req.user.id) return fail(res, 400, '본인은 신고할 수 없습니다.');
     if (limited('rep:' + req.user.id, 20, DAY)) return fail(res, 429, '신고가 너무 많습니다.');
-    q('INSERT INTO reports(post_id,comment_id,user_id,reason,created_at) VALUES(?,?,?,?,?)').run(postId, cmtId, req.user.id, String(req.body.reason || '').slice(0, 200), now());
-    if (messaging.sendAdminAlert) messaging.sendAdminAlert(`[하월시아 클럽] 신고 접수\n${postId ? '글 #' + postId : '댓글 #' + cmtId}\n${String(req.body.reason || '').slice(0, 60)}`).catch(() => {});
+    q('INSERT INTO reports(post_id,comment_id,user_id,reason,created_at,target_user_id) VALUES(?,?,?,?,?,?)').run(postId, cmtId, req.user.id, String(req.body.reason || '').slice(0, 200), now(), tu ? tu.id : null);
+    const what = postId ? '글 #' + postId : cmtId ? '댓글 #' + cmtId : '회원 ' + tu.nick;
+    if (messaging.sendAdminAlert) messaging.sendAdminAlert(`[하월시아 클럽] 신고 접수\n${what}\n${String(req.body.reason || '').slice(0, 60)}`).catch(() => {});
     res.json({ ok: true });
   });
 
@@ -1565,7 +1624,7 @@ self.addEventListener('fetch',e=>{
         (SELECT ph.thumb FROM photos ph JOIN posts p ON p.id=ph.post_id WHERE p.plant_id=pl.id AND p.deleted=0 ORDER BY p.id DESC, ph.ord LIMIT 1) cover
       FROM plants pl JOIN users u ON u.id=pl.user_id WHERE pl.cert_status='pending' AND pl.deleted=0 ORDER BY pl.cert_at`).all();
     for (const p of pending) { try { p.info = JSON.parse(p.cert_info || '{}'); } catch (e) { p.info = {}; } }
-    const reports = q(`SELECT rp.*, u.nick FROM reports rp LEFT JOIN users u ON u.id=rp.user_id WHERE rp.done=0 ORDER BY rp.id DESC LIMIT 100`).all();
+    const reports = q(`SELECT rp.*, u.nick, tu.nick target_nick FROM reports rp LEFT JOIN users u ON u.id=rp.user_id LEFT JOIN users tu ON tu.id=rp.target_user_id WHERE rp.done=0 ORDER BY rp.id DESC LIMIT 100`).all();
     const tagRows = q(`SELECT t.key, t.label, t.pinned_post, t.species, COUNT(p.id) n FROM tags t LEFT JOIN post_tags pt ON pt.tag_key=t.key LEFT JOIN posts p ON p.id=pt.post_id AND ${VISIBLE}
                        WHERE t.merged_into='' GROUP BY t.key ORDER BY n DESC, t.label LIMIT 600`).all();
     const typos = [];
@@ -1598,7 +1657,7 @@ self.addEventListener('fetch',e=>{
     const evTop = evs.rows.slice(0, 20).map((r) => Object.assign({}, r, { phone: (q('SELECT phone FROM users WHERE id=?').get(r.userId) || {}).phone || '' }));
     const evEx = (evc.exclude || []).length ? q(`SELECT id, nick FROM users WHERE id IN (${evc.exclude.map(() => '?').join(',')})`).all(...evc.exclude) : [];
     const evAdm = { cfg: evc, phase: evs.phase, voided: evs.voided, top: evs.top, prizes: evs.prizes, at: evs.at, rows: evTop, ex: evEx, startYmd: ev.kstYmd(evc.start), endYmd: ev.kstYmd(evc.end) };
-    page(res, 'admin', { evAdm, privacyAdm: privacyCfg(), pending, reports, tagRows, typos, hidden, stats, users, spList, etcN, shopRows, shopInfo, pushN, arkReady: ark.t > 0, arkOfficial: ark.official.size, arkNames: ark.names.size, title: '운영자' });
+    page(res, 'admin', { disk: diskInfo(), bk: deps.bucketStatus ? deps.bucketStatus() : null, evAdm, privacyAdm: privacyCfg(), pending, reports, tagRows, typos, hidden, stats, users, spList, etcN, shopRows, shopInfo, pushN, arkReady: ark.t > 0, arkOfficial: ark.official.size, arkNames: ark.names.size, title: '운영자' });
   });
   r.post('/admin/login', (req, res) => {
     if (limited('adm:' + req.ip, 10, 15 * 60 * 1000)) return page(res, 'admin_login', { error: '잠시 뒤에 다시 해 주세요.', title: '운영자' });
@@ -1826,6 +1885,29 @@ self.addEventListener('fetch',e=>{
     if (req.path.startsWith('/api/')) return res.json({ ok: false, error: '서버 오류: ' + err.message });
     page(res, 'msg', { title: '일시적인 오류가 발생했습니다', msg: '다시 시도해 주세요.' });
   });
+
+  // ---- v33.6 저장 공간: 운영자 화면에 표시 + 70%·90% 넘으면 사장님께 문자 한 번씩 ----
+  function diskInfo() {
+    try {
+      const st = fs.statfsSync(DATA_DIR);
+      const total = st.blocks * st.bsize, free = st.bavail * st.bsize;
+      if (!total) return null;
+      const used = total - free;
+      return { total, used, free, pct: Math.round(used / total * 100) };
+    } catch (e) { return null; }
+  }
+  function diskWatch() {
+    const d = diskInfo(); if (!d) return;
+    const prev = parseInt((q("SELECT v FROM kv WHERE k='disk_alert'").get() || {}).v || '0', 10) || 0;
+    const level = d.pct >= 90 ? 90 : d.pct >= 70 ? 70 : 0;
+    const gb = (n) => (n / 1e9).toFixed(1) + 'GB';
+    if (level > prev && messaging.sendAdminAlert) {
+      messaging.sendAdminAlert(`[하월시아 클럽] 저장 공간 ${d.pct}% 사용 (${gb(d.used)} / ${gb(d.total)})\n${level >= 90 ? '곧 사진을 올릴 수 없게 됩니다. 바로 정리하거나 공간을 늘려 주세요.' : '공간 늘리기(백업 창고로 사진 옮기기 또는 요금제 변경)를 준비해 주세요.'}`).catch(() => {});
+    }
+    if (level !== prev && (level > prev || d.pct < 60)) q("INSERT OR REPLACE INTO kv(k,v) VALUES('disk_alert',?)").run(String(level));
+  }
+  setTimeout(diskWatch, 5 * 60 * 1000).unref();
+  setInterval(diskWatch, 6 * 3600 * 1000).unref();
 
   // ---- 매일 데이터베이스 사본 (14일치) ----
   const BK = path.join(DATA_DIR, 'backups');

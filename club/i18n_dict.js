@@ -201,6 +201,16 @@ module.exports = {
   "俱乐部正品植株",
   "俱樂部正品植株"
  ],
+ "방주에 오른 품종": [
+  "varieties in the Ark",
+  "方舟收录品种",
+  "方舟收錄品種"
+ ],
+ "보증서를 연결한 회원 식물": [
+  "members' plants with a certificate",
+  "已连接证书的会员植株",
+  "已連結證書的會員植株"
+ ],
  "방주 사이트는 한국어로 열립니다.": [
   "The Ark website opens in Korean.",
   "方舟网站为韩文页面。",
@@ -2226,6 +2236,16 @@ module.exports = {
   "参加 →",
   "參加 →"
  ],
+ "오픈 기념 활동왕": [
+  "Grand Opening Activity Awards",
+  "开业纪念活跃王",
+  "開業紀念活躍王"
+ ],
+ "4월 2일": [
+  "April 2",
+  "4月2日",
+  "4月2日"
+ ],
  "연말 활동왕": [
   "Year-End Activity Awards",
   "年末活跃王",
@@ -2440,5 +2460,26 @@ module.exports = {
   "Thank you for being with us 🌿 You're welcome back anytime.",
   "感谢您一直以来的陪伴 🌿 欢迎随时回来。",
   "感謝您一直以來的陪伴 🌿 歡迎隨時回來。"
- ]
+ ],
+ "이용약관에 동의해 주세요.": ["Please agree to the Terms of Use.", "请同意使用条款。", "請同意使用條款。"],
+ "이 게시물에는 댓글을 등록할 수 없습니다.": ["You can't comment on this post.", "无法在此帖子下发表评论。", "無法在此貼文下留言。"],
+ "이 회원은 팔로우할 수 없습니다.": ["You can't follow this member.", "无法关注该会员。", "無法追蹤此會員。"],
+ "본인은 차단할 수 없습니다.": ["You can't block yourself.", "不能屏蔽自己。", "不能封鎖自己。"],
+ "본인은 신고할 수 없습니다.": ["You can't report yourself.", "不能举报自己。", "不能檢舉自己。"],
+ "차단한 회원의 게시물입니다": ["This post is from a member you blocked", "这是你已屏蔽的会员的帖子", "這是你已封鎖的會員的貼文"],
+ "{nick}님을 차단하여 이 게시물이 보이지 않습니다. 차단은 설정 화면에서 해제할 수 있습니다.": ["You blocked {nick}, so this post is hidden. You can unblock them in Settings.", "你已屏蔽 {nick}，因此看不到此帖子。可以在设置中解除屏蔽。", "你已封鎖 {nick}，因此看不到此貼文。可以在設定中解除封鎖。"],
+ "이용약관": ["Terms of Use", "使用条款", "使用條款"],
+ "차단 해제": ["Unblock", "解除屏蔽", "解除封鎖"],
+ "{nick}님을 차단하시겠습니까? 차단하면 서로 팔로우가 해제되고, 이 회원의 게시물·댓글·알림이 보이지 않습니다.": ["Block {nick}? You will unfollow each other, and you won't see this member's posts, comments or notifications.", "要屏蔽 {nick} 吗？屏蔽后将互相取消关注，并且看不到该会员的帖子、评论和通知。", "要封鎖 {nick} 嗎？封鎖後將互相取消追蹤，並且看不到該會員的貼文、留言和通知。"],
+ "차단": ["Block", "屏蔽", "封鎖"],
+ "차단한 회원입니다. 이 회원의 게시물과 댓글은 보이지 않습니다.": ["You blocked this member. Their posts and comments are hidden.", "你已屏蔽该会员，看不到其帖子和评论。", "你已封鎖此會員，看不到其貼文和留言。"],
+ "차단한 회원": ["Blocked members", "已屏蔽的会员", "已封鎖的會員"],
+ "{n}명": ["{n}", "{n} 人", "{n} 人"],
+ "회원 페이지에서 「차단」을 누르면 그 회원의 게시물·댓글·알림이 보이지 않습니다.": ["Tap “Block” on a member's page to hide their posts, comments and notifications.", "在会员页面点击「屏蔽」，即可隐藏该会员的帖子、评论和通知。", "在會員頁面點選「封鎖」，即可隱藏該會員的貼文、留言和通知。"],
+ "[필수] 이용약관에 동의합니다 — 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.": ["[Required] I agree to the Terms of Use — you may not post other people's photos, abusive language, ads or illegal content; violations may be removed and the account restricted.", "[必填] 我同意使用条款 — 不得发布他人的照片、辱骂、广告或违法内容，违规内容可能被删除并限制使用。", "[必填] 我同意使用條款 — 不得發布他人的照片、辱罵、廣告或違法內容，違規內容可能被刪除並限制使用。"],
+ "이용약관 동의": ["Agree to the Terms of Use", "同意使用条款", "同意使用條款"],
+ "게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.": ["Please agree to the Terms of Use to post photos and comments. You may not post other people's photos, abusive language, ads or illegal content; violations may be removed and the account restricted.", "发布帖子和评论前，请同意使用条款。不得发布他人的照片、辱骂、广告或违法内容，违规内容可能被删除并限制使用。", "發布貼文和留言前，請同意使用條款。不得發布他人的照片、辱罵、廣告或違法內容，違規內容可能被刪除並限制使用。"],
+ "이용약관 보기": ["View the Terms of Use", "查看使用条款", "查看使用條款"],
+ "취소": ["Cancel", "取消", "取消"],
+ "동의합니다": ["I agree", "同意", "同意"]
 };

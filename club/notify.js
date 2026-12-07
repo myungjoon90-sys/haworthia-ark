@@ -103,6 +103,7 @@ function makeNotify({ db, q, T, I18N, DEV }) {
     const u = q('SELECT id, lang, blocked FROM users WHERE id=?').get(userId);
     if (!u) return false;
     if (opts.actor) { const a = q('SELECT blocked FROM users WHERE id=?').get(opts.actor); if (!a || a.blocked) return false; }
+    if (opts.actor && q('SELECT 1 FROM blocks WHERE blocker_id=? AND blocked_id=?').get(userId, opts.actor)) return false; // v33.6 내가 차단한 회원의 소식은 받지 않음
     const ukey = opts.ukey || null;
     const info = q('INSERT OR IGNORE INTO notifs(user_id,kind,actor_id,post_id,comment_id,tag_key,ukey,created_at) VALUES(?,?,?,?,?,?,?,?)')
       .run(userId, kind, opts.actor || null, opts.post || null, opts.comment || null, opts.tag || null, ukey, now());

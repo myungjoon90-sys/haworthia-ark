@@ -216,6 +216,16 @@ function openDb(dataDir) {
   addCol('users', 'kakao_id', "TEXT DEFAULT ''");
   addCol('posts', 'views', 'INTEGER DEFAULT 0');         // 조회수 (글 화면을 연 사람 수, 하루 1번) — 방주 갤러리 대표 사진 고르기
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_kakao ON users(kakao_id) WHERE kakao_id<>''");
+  // v33.6 (2026-12-05): 이용약관 동의 · 회원끼리 차단 · 회원 신고 (구글 플레이 UGC 정책)
+  addCol('users', 'terms_at', 'INTEGER DEFAULT 0');      // 이용약관에 동의한 시각 (0 = 아직)
+  addCol('reports', 'target_user_id', 'INTEGER');        // 회원을 신고한 경우 그 회원
+  db.exec(`CREATE TABLE IF NOT EXISTS blocks(
+      blocker_id INTEGER NOT NULL,
+      blocked_id INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY(blocker_id, blocked_id)
+    );
+    CREATE INDEX IF NOT EXISTS ix_blocks_blocked ON blocks(blocked_id);`);
   return db;
 }
 

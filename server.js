@@ -30,8 +30,10 @@ const PORT = process.env.PORT || 3000;
 // ---- 하월시아 클럽 (club.haworthia.co.kr · 방주 주소에서는 /club) — 방주 경로보다 먼저 연결 ----
 //  운영자 비밀번호: Railway 변수 CLUB_ADMIN_PASSWORD (없으면 ADMIN_PASSWORD)
 const { mountClub } = require('./club');
+let bucketBackup = null;   // v33.6 백업 창고 (아래 DATA_DIR 정한 뒤 켬)
 const club = mountClub(app, {
   sheets, messaging,
+  bucketStatus: () => (bucketBackup ? bucketBackup.status() : null),
   certToken: (id) => certToken(id),
   adminPassword: process.env.CLUB_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || '',
   sessionSecret: process.env.SESSION_SECRET || 'jiyang-ark-secret',
@@ -48,6 +50,10 @@ try { fs.mkdirSync(PHOTO_DIR, { recursive: true }); } catch (e) { console.warn('
 const { makeGalleryPending } = require('./lib/gallery_pending');
 const DATA_DIR = fs.existsSync('/data') ? '/data' : path.join(PHOTO_DIR, '..');
 const gallery = makeGalleryPending({ sheets, dataDir: DATA_DIR });
+// v33.6 백업 창고: 버킷 변수가 있으면 6시간마다 /data 의 바뀐 파일(클럽 DB 사본·사진·방주 백업)을 버킷에 복사
+const { makeBucketBackup } = require('./lib/bucket_backup');
+bucketBackup = makeBucketBackup({ dataDir: DATA_DIR, alert: (m) => messaging.sendAdminAlert(m).catch(() => {}) });
+bucketBackup.start();
 // v33: 시트가 쓰기를 거절해도 손님 신청(정품 등록·멤버십 가입)을 잃지 않도록 서버에 먼저 보관 → 풀리면 자동 기록
 const { makeWriteQueue, isSheetTrouble, korErr } = require('./lib/write_queue');
 const writeq = makeWriteQueue({ dataDir: DATA_DIR });
@@ -424,7 +430,9 @@ app.get('/admin/sheet/:key', requireLogin, async (req, res) => {
     const key = req.params.key;
     if (!sheets.GRADE_TABS[key]) return res.status(404).send('알 수 없는 시트입니다.');
     const { tab, values } = await sheets.readGradeSheet(key);
-    res.render('sheet_view', { key, tab, values, grades: Object.keys(sheets.GRADE_TABS) });
+    // v33.7: 한 줄 목록(기본) · ?raw=1 이면 예전 표 (열 제목은 탭의 진짜 이름)
+    const view = require('./lib/ledger_view').ledgerView(values);
+    res.render(req.query.raw ? 'sheet_raw' : 'sheet_view', { key, tab, values, view, grades: Object.keys(sheets.GRADE_TABS) });
   } catch (err) {
     console.error(err);
     res.status(500).send('시트를 불러오는 중 오류: ' + korErr(err));
@@ -652,6 +660,29 @@ const MEMBER_CRITERIA = [
 // 보너스 요건: 충족 시 위 요건 1개를 충족한 것으로 인정
 const MEMBER_BONUS = { id: '보너스-초기라벨5세트', label: '[보너스] 초기(2015~10년대) 개체를 정품 라벨 완전 세트(한글판+시리얼번호판 2장 = 1세트)로 총 5세트 보유' };
 
+// v33.7 (2026-12-07 사장님): 「누적 구매」 요건을 아임웹 결제 기록으로 손님이 직접 확인 — 문자 인증 뒤 「1,500만원 이상 확인됨 / 확인 안 됨」만 보여 줌 (금액은 안 보여 줌)
+const BUY_MIN = 15000000;
+const buyCheck = require('./lib/buy_check').makeBuyCheck({
+  sendText: (m) => messaging.sendText(m),
+  sign: (str) => crypto.createHmac('sha256', process.env.SESSION_SECRET || 'jiyang-ark-secret').update('buy:' + str).digest('hex').slice(0, 16),
+});
+app.locals.buyCheckOn = buyCheck.enabled;
+const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+app.post('/api/join/buy/code', async (req, res) => {
+  try { await buyCheck.sendCode(req.body.phone, clientIp(req)); res.json({ ok: true }); }
+  catch (e) { res.status(400).json({ ok: false, error: korErr(e) }); }
+});
+app.post('/api/join/buy/verify', async (req, res) => {
+  try {
+    const r = await buyCheck.verify(req.body.phone, req.body.code, BUY_MIN);
+    res.json({ ok: true, met: r.met, token: r.token });
+  } catch (e) {
+    console.warn('[구매 확인]', e.message);
+    const busy = /아임웹/.test(e.message);
+    res.status(busy ? 502 : 400).json({ ok: false, error: busy ? '아임웹 기록을 지금 읽지 못했습니다. 요건에 체크만 하시면 관리자가 확인합니다.' : korErr(e) });
+  }
+});
+
 // 공개 정품 조회: 넘버 상태만 확인 (개인정보 없음)
 app.get('/verify', async (req, res) => {
   const q = (req.query.n || '').trim();
@@ -843,6 +874,9 @@ app.post('/join', async (req, res) => {
   try {
     if (!form.name) throw new Error('성함을 입력해 주세요.');
     if (!form.phone.replace(/[^0-9]/g, '').match(/^01[0-9]{8,9}$/)) throw new Error('휴대폰 번호를 정확히 입력해 주세요.');
+    // v33.7: 가입 화면에서 아임웹 누적 구매가 확인됐으면(문자 인증 표) 그 요건은 체크한 것으로
+    const buyT = buyCheck.readToken(req.body.buyToken, form.phone);
+    if (buyT && buyT.met && !form.criteria.includes('구매1천')) form.criteria.push('구매1천');
     if (form.criteria.length < MEMBER_RULE.need) throw new Error(`가입 요건 중 ${MEMBER_RULE.need}가지 이상을 선택(충족)해야 합니다.`);
     if (!form.agree) throw new Error('방주 프로젝트 규정 동의에 체크해 주세요.');
 
@@ -854,6 +888,12 @@ app.post('/join', async (req, res) => {
       if (check.제출 < 15) throw new Error(`골드 등급 이상 넘버를 15개 이상 적어 주세요. (현재 인식된 넘버: ${check.제출}개)`);
       제출넘버 = check.목록.join('\n');
       자동확인 = `제출 ${check.제출}개 / 골드+ 시트 확인 ${check.확인}개 / 본인 정품등록 ${check.본인등록}개`;
+    }
+
+    // '구매1천' 요건: 가입 화면에서 문자 인증 + 아임웹 확인을 했으면 그 결과를 적는다 (금액은 적지 않음)
+    if (form.criteria.includes('구매1천')) {
+      const note = !buyT ? '아임웹 자동 확인 안 함' : buyT.met ? '아임웹 누적 결제 1,500만원 이상 확인 ✓ (문자 인증)' : '아임웹 기록으로는 1,500만원 미만 — 다른 구매 기록 확인 필요';
+      자동확인 = (자동확인 ? 자동확인 + ' / ' : '') + note;
     }
 
     // '커뮤니티100' 요건 체크 시: 하월시아 클럽 기록을 휴대폰 번호로 자동 확인 (💎 다이아 = 게시물 150 · 댓글 300 이상 — 기준은 club/index.js TIERS)

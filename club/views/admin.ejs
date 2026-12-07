@@ -6,11 +6,24 @@
     <div><b><%= stats.users %></b><small>회원</small></div>
     <div><b><%= stats.posts %></b><small>글</small></div>
     <div><b><%= stats.week %></b><small>이번 주 글</small></div>
-    <div><b><%= stats.certs %></b><small>🛡 정품 식물</small></div>
-    <div><b><%= stats.ark %></b><small>ARK 멤버</small></div>
+    <div><b><%= stats.certs %></b><small>🛡 보증서 연결 식물</small></div>
+    <div><b><%= stats.ark %></b><small>방주 가입 회원</small></div>
   </div>
   <p class="hint" style="margin-top:8px">방주 시트 품종명: <%= arkReady ? '등재 ' + arkOfficial + '종 · 전체 ' + arkNames + '개 읽음' : '아직 못 읽음' %>
     <button class="btn line s" style="margin-left:6px;padding:4px 9px" data-act="/api/admin/ark-refresh" data-go="reload">다시 읽기</button></p>
+  <% if (disk) { var dg = function (n) { return (n / 1e9).toFixed(1) + 'GB'; }, dc = disk.pct >= 90 ? '#C0392B' : disk.pct >= 70 ? '#D08A1E' : 'var(--green2)'; %>
+  <div class="diskbox">
+    <div class="row"><span>💾 저장 공간 (사진·데이터)</span><b style="color:<%= dc %>"><%= disk.pct %>%</b></div>
+    <div class="bar"><i style="width:<%= Math.max(1, disk.pct) %>%;background:<%= dc %>"></i></div>
+    <small><%= dg(disk.used) %> 사용 / <%= dg(disk.total) %> · 70%와 90%를 넘으면 사장님께 문자로 알려 드립니다.</small>
+  </div>
+  <% } %>
+  <% if (bk) { var kst = function (t) { var d = new Date(t + 9 * 3600e3); return (d.getUTCMonth() + 1) + '-' + d.getUTCDate() + ' ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); }; %>
+  <div class="diskbox">
+    <div class="row"><span>☁ 백업 창고</span><b style="color:<%= !bk.on ? '#C0392B' : (bk.last && bk.last.fail) ? '#D08A1E' : 'var(--green2)' %>"><%= !bk.on ? '꺼짐' : bk.lastOk ? '켜짐' : '켜짐 · 첫 복사 전' %></b></div>
+    <small><% if (!bk.on) { %>버킷이 연결되지 않아 볼륨 밖 백업이 없습니다. (Railway 변수 BACKUP_BUCKET 등)<% } else { %>파일 <%= bk.files.toLocaleString() %>개 보관<% if (bk.lastOk) { %> · 마지막 성공 <%= kst(bk.lastOk) %><% } %><% if (bk.last && bk.last.fail) { %> · 실패 <%= bk.last.fail %>개: <%= bk.last.err %><% } %> · 6시간마다 바뀐 파일만 복사<% } %></small>
+  </div>
+  <% } %>
 
   <% var E = evAdm, EC = evAdm.cfg; %>
   <h2>🏆 활동왕 이벤트 <small style="font-weight:400;color:<%= EC.on ? 'var(--green2)' : 'var(--sub)' %>"><%= EC.on ? (E.phase === 'soon' ? '켜짐 · 시작 전' : E.phase === 'live' ? '켜짐 · 진행 중' : '켜짐 · 마감') : '꺼짐' %></small></h2>
@@ -72,7 +85,7 @@
   <% if (!reports.length) { %><p class="hint">새 신고가 없습니다.</p><% } else { %>
   <table><tr><th>대상</th><th>까닭</th><th>신고한 사람</th><th></th></tr>
   <% reports.forEach(function (rp) { %>
-    <tr><td><% if (rp.post_id) { %><a href="<%= B %>/p/<%= rp.post_id %>" style="text-decoration:underline">글 #<%= rp.post_id %></a><% } else { %>댓글 #<%= rp.comment_id %><% } %></td><td><%= rp.reason %></td><td><%= rp.nick %><br><small><%= T.timeAgo(rp.created_at) %></small></td>
+    <tr><td><% if (rp.post_id) { %><a href="<%= B %>/p/<%= rp.post_id %>" style="text-decoration:underline">글 #<%= rp.post_id %></a><% } else if (rp.comment_id) { %>댓글 #<%= rp.comment_id %><% } else { %><a href="<%= B %>/u/<%= encodeURIComponent(rp.target_nick || '') %>" style="text-decoration:underline">회원 <%= rp.target_nick || '(탈퇴)' %></a><% } %></td><td><%= rp.reason %></td><td><%= rp.nick %><br><small><%= T.timeAgo(rp.created_at) %></small></td>
     <td><button class="btn line s" data-act="/api/admin/report-done" data-body='{"id":<%= rp.id %>}' data-go="reload">처리함</button></td></tr>
   <% }); %></table>
   <% } %>

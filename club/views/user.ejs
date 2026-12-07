@@ -7,11 +7,17 @@
   </div>
 </div>
 <div class="follow-row">
-  <% if (!own) { %><button class="fbtn <%= iFollow ? 'on' : '' %>" type="button" data-follow="<%= u.nick %>" data-big="1"><%= iFollow ? t('팔로잉') : t('＋ 팔로우') %></button><% } %>
+  <% if (!own && !iBlock) { %><button class="fbtn <%= iFollow ? 'on' : '' %>" type="button" data-follow="<%= u.nick %>" data-big="1"><%= iFollow ? t('팔로잉') : t('＋ 팔로우') %></button><% } %>
   <a class="fcnt" href="<%= B %>/u/<%= encodeURIComponent(u.nick) %>/follows?tab=followers"><b data-fcount><%= fol.followers %></b> <%= t('팔로워') %></a>
   <span class="fdot">·</span>
   <a class="fcnt" href="<%= B %>/u/<%= encodeURIComponent(u.nick) %>/follows?tab=following"><b><%= fol.following %></b> <%= t('팔로잉') %></a>
+  <% if (!own && me) { %><span class="umore">
+    <% if (iBlock) { %><button class="btn line s" data-act="/api/unblock" data-body='<%= JSON.stringify({ nick: u.nick }) %>' data-go="reload"><%= t('차단 해제') %></button>
+    <% } else { %><button class="btn line s" data-act="/api/block" data-body='<%= JSON.stringify({ nick: u.nick }) %>' data-confirm="<%= t('{nick}님을 차단하시겠습니까? 차단하면 서로 팔로우가 해제되고, 이 회원의 게시물·댓글·알림이 보이지 않습니다.', { nick: u.nick }) %>" data-go="reload"><%= t('차단') %></button><% } %>
+    <button class="btn line s" data-act="/api/report" data-body='<%= JSON.stringify({ user: u.nick }) %>' data-prompt="<%= t('신고 사유를 입력해 주세요 (예: 광고, 타인의 사진, 욕설)') %>" data-prompt-key="reason" data-done="<%= t('신고가 접수되었습니다.') %>">🚩 <%= t('신고') %></button>
+  </span><% } %>
 </div>
+<% if (iBlock) { %><div class="empty-st" style="padding:26px"><i>🚫</i><%= t('차단한 회원입니다. 이 회원의 게시물과 댓글은 보이지 않습니다.') %></div><% } else { %>
 <div class="stats">
   <div><b><%= plants.length %></b><small><%= t('식물') %></small></div>
   <div><b><%= stats.posts %></b><small><%= t('게시물') %></small></div>
@@ -71,4 +77,5 @@
 <div class="masonry" id="gridlist"><% list.forEach(function (c) { %><%- include('_pin', { c: c }) %><% }); %></div>
 <% if (more) { %><button class="btn line moreb" data-more="<%= next %>" data-target="gridlist"><%= t('더 보기') %></button><% } %>
 <% } %>
+<% } /* iBlock */ %>
 <%- include('_foot', { tab: own ? 'me' : '' }) %>

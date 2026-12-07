@@ -15,12 +15,14 @@ function kstDayStart(ymd) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ym
 function kstYmd(ms) { return ms ? new Date(ms + KST).toISOString().slice(0, 10) : ''; }
 const dayNo = (ms) => Math.floor((ms + KST) / DAY);
 
+// 2026-12-07 사장님: 기간을 2027년 3월 말까지로 (처음엔 2026-12-31 · 「연말 활동왕」 · 발표 1월 2일)
+const OLD_DEFAULTS = { title: '연말 활동왕', end: kstDayStart('2026-12-31') + DAY - 1, announce: '1월 2일' };
 const DEFAULTS = {
   on: false,
-  title: '연말 활동왕',
+  title: '오픈 기념 활동왕',
   start: 0,
-  end: kstDayStart('2026-12-31') + DAY - 1,
-  announce: '1월 2일',
+  end: kstDayStart('2027-03-31') + DAY - 1,
+  announce: '4월 2일',
   prizes: ['마성', '마카롱', '미스틱', '적립금 20만원', '적립금 10만원', '적립금 10만원', '적립금 10만원', '적립금 10만원', '적립금 10만원', '적립금 10만원'],
   minTop: 150,
   voidN: 2,
@@ -49,6 +51,21 @@ function makeEvent({ q, now }) {
     cache = null;
   }
   function clearFinal() { q("DELETE FROM kv WHERE k='event_final'").run(); cache = null; }
+
+  // 운영 DB 에 옛 기본값(12-31 · 연말 활동왕 · 1월 2일)이 저장돼 있으면 한 번만 새 기본값으로 — 사장님이 직접 바꾼 값은 그대로 둠
+  try {
+    if (!q("SELECT 1 FROM kv WHERE k='event_mig_202703'").get()) {
+      const raw = (q("SELECT v FROM kv WHERE k='event'").get() || {}).v;
+      if (raw) {
+        const c = JSON.parse(raw); let ch = false;
+        if (c.end === OLD_DEFAULTS.end) { c.end = DEFAULTS.end; ch = true; }
+        if (c.title === OLD_DEFAULTS.title) { c.title = DEFAULTS.title; ch = true; }
+        if (c.announce === OLD_DEFAULTS.announce) { c.announce = DEFAULTS.announce; ch = true; }
+        if (ch) { save(c); clearFinal(); }
+      }
+      q("INSERT OR REPLACE INTO kv(k,v) VALUES('event_mig_202703','1')").run();
+    }
+  } catch (e) { /* kv 표가 아직 없으면 다음에 */ }
 
   // 점수 계산 (start ~ min(end, 지금))
   function compute(c) {

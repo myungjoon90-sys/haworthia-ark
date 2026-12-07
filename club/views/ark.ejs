@@ -3,7 +3,14 @@
   <div class="h">ARK PROJECT · BY JIYANG<b><%= t('방주') %></b></div>
   <div class="nm" style="font-size:20px;margin-top:12px;line-height:1.45"><%- t('진짜 개체의 혈통과 소유를<br>기록하는 디지털 보증서') %></div>
   <p style="font-size:13px;line-height:1.75;margin-top:10px;opacity:.9"><%= t('가치를 인정받은 하월시아에 고유 넘버와 보증서를 부여하고, 모본·부본과 소유 이력을 이어서 기록합니다. 클럽에서 내 식물에 보증서를 연결하면 사진마다 정품 배지와 족보가 표시됩니다.') %></p>
-  <div style="display:flex;gap:16px;margin-top:14px;font-size:12.5px;opacity:.9"><span><b style="font-size:16px;color:var(--gold2)"><%= official.length %></b> <%= t('등재 품종') %></span><span><b style="font-size:16px;color:var(--gold2)"><%= certTotal %></b> <%= t('클럽 정품 식물') %></span></div>
+  <%# 숫자 줄: 품종 수는 눌러서 방주 갤러리(등재 품종)로 · 회원 식물 수는 100개 이상일 때만 보임 (사장님 2026-12-07) %>
+  <% var showCert = certTotal >= 100; %>
+  <% if (official.length || showCert) { %>
+  <div class="arknums">
+    <% if (official.length) { %><a class="arknum go" href="<%= ARK_URL %>/list" target="_blank" rel="noopener"><b><%= official.length %></b> <%= t('방주에 오른 품종') %> <i>↗</i></a><% } %>
+    <% if (showCert) { %><span class="arknum"><b><%= certTotal %></b> <%= t('보증서를 연결한 회원 식물') %></span><% } %>
+  </div>
+  <% } %>
   <% if (lang !== 'ko') { %><p style="font-size:11.5px;margin-top:10px;opacity:.7"><%= t('방주 사이트는 한국어로 열립니다.') %></p><% } %>
 </div>
 

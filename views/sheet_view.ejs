@@ -3,107 +3,102 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title><%= key %> 시트 | ARK PROJECT</title>
+  <title><%= key %> 장부 | ARK PROJECT</title>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&display=swap" rel="stylesheet" />
   <style>
+    /* v33.7 (2026-12-07 사장님 C안): 장부를 한 줄 목록으로 — 넘버 / 품종명 / 영문명·학명 / 탭마다 진짜 열 이름 */
     :root { --gold:#D4AF37; --gold-soft:#E8D9A0; --line:rgba(212,175,55,0.22); }
     * { box-sizing:border-box; margin:0; padding:0; }
     body { font-family:'Malgun Gothic','맑은 고딕','Apple SD Gothic Neo',sans-serif; background:linear-gradient(160deg,#1A3620,#0E1F12); color:#FBF8F0; min-height:100vh; padding:26px 14px 60px; }
-    .wrap { max-width:1200px; margin:0 auto; }
-    .bar { display:flex; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap; }
-    .bar h1 { font-size:19px; font-weight:600; color:#fff; }
-    .bar .tabname { font-size:13px; color:var(--gold-soft); opacity:0.8; }
-    .bar .refresh { margin-left:auto; color:#10220f; background:linear-gradient(180deg,#E6C75A,#D4AF37); border:none; border-radius:8px; padding:10px 16px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit; text-decoration:none; }
-    .meta { font-size:12px; color:var(--gold-soft); opacity:0.7; margin-bottom:12px; }
-    .tablebox { overflow:auto; max-height:72vh; border:1px solid var(--line); border-radius:12px; background:rgba(0,0,0,0.25); }
-    table { border-collapse:collapse; width:100%; font-size:12.5px; }
-    th, td { border:1px solid rgba(212,175,55,0.15); padding:7px 9px; text-align:left; vertical-align:top; max-width:420px; white-space:pre-wrap; word-break:break-word; }
-    table { table-layout:fixed; }
-    thead th { position:sticky; top:0; background:#24422C; color:var(--gold-soft); font-weight:600; z-index:2; padding:0; }
-    thead th .thr { resize:horizontal; overflow:hidden; min-width:34px; padding:7px 9px; box-sizing:border-box; }
-    tbody td { overflow:hidden; }
-    #saveLayout.saved { background:#7BC98F; }
-    tbody tr:nth-child(even) { background:rgba(255,255,255,0.025); }
-    td.num { color:var(--gold); white-space:nowrap; }
-    td.sub { background:rgba(212,175,55,0.10); }
+    .wrap { max-width:1100px; margin:0 auto; }
+    .bar { display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+    .bar h1 { font-size:19px; font-weight:700; color:#fff; }
+    .bar .cnt { font-size:13px; color:var(--gold-soft); }
+    .bar .r { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
+    .btn { color:#10220f; background:linear-gradient(180deg,#E6C75A,#D4AF37); border:none; border-radius:8px; padding:9px 14px; font-size:13px; font-weight:700; cursor:pointer; font-family:inherit; text-decoration:none; }
+    .btn.line { background:none; color:var(--gold-soft); border:1px solid rgba(212,175,55,.5); }
+    .find { display:flex; gap:8px; margin-bottom:10px; }
+    .find input { flex:1; min-width:0; background:rgba(0,0,0,.3); border:1px solid rgba(212,175,55,.4); border-radius:10px; color:#fff; padding:11px 13px; font-size:15px; font-family:inherit; }
+    .list { border:1px solid var(--line); border-radius:12px; background:rgba(0,0,0,0.22); overflow:hidden; }
+    .it { display:grid; grid-template-columns:44px 1fr minmax(150px,auto); gap:10px; padding:11px 12px; border-top:1px solid rgba(212,175,55,.13); align-items:start; }
+    .it:first-child { border-top:none; }
+    .it .no { color:var(--gold); font-weight:700; font-size:13px; padding-top:2px; }
+    .it .num { font-family:Consolas,monospace; color:#E6C75A; font-size:13px; word-break:break-all; }
+    .it .nm { font-size:15px; font-weight:700; margin-top:2px; }
+    .it .nm small { font-weight:400; color:#cfc6a6; font-size:12.5px; margin-left:6px; }
+    .it .etc { font-size:12px; color:#bdb38f; margin-top:3px; line-height:1.55; word-break:break-all; }
+    .it .etc a { color:#E8D9A0; }
+    .it .raw { font-size:12.5px; color:#e9e1c6; white-space:pre-wrap; word-break:break-all; }
+    .it .f { text-align:right; font-size:12.5px; line-height:1.65; color:#e9e1c6; }
+    .it .f span { color:#bdb38f; margin-right:5px; }
+    .it .f .ok { color:#7BC98F; font-weight:700; }
+    .it .sub { margin-top:5px; display:inline-block; font-size:12px; background:rgba(212,175,55,.12); border:1px solid rgba(212,175,55,.25); border-radius:7px; padding:3px 8px; color:#E8D9A0; }
+    .none { padding:26px; text-align:center; color:#bdb38f; }
+    .meta { font-size:12px; color:var(--gold-soft); opacity:.7; margin-top:10px; line-height:1.6; }
+    @media (max-width:640px) { .it { grid-template-columns:34px 1fr; } .it .f { grid-column:2; text-align:left; } .it .f br { display:none; } .it .f > div { display:inline-block; margin-right:10px; } }
   </style>
 </head>
 <body>
   <div class="wrap">
     <%- include('partials/nav', { active: 'sheet-' + key, grades: grades }) %>
     <div class="bar">
-      <h1>📗 <%= key %> 시트</h1>
-      <span class="tabname">(구글 시트 탭: <%= tab %> · 총 <%= values.length %>행)</span>
-      <label style="font-size:12px;color:var(--gold-soft);display:flex;align-items:center;gap:6px;">행 높이
-        <input type="range" id="rowH" min="18" max="120" value="34" style="accent-color:#D4AF37;" />
-      </label>
-      <button class="refresh" id="saveLayout" type="button" style="cursor:pointer;">💾 저장</button>
-      <a class="refresh" href="">↻ 새로고침</a>
+      <h1>📗 <%= key %> 장부</h1>
+      <span class="cnt" id="cnt"><%= view.rows.length %>개</span>
+      <div class="r">
+        <button class="btn line" type="button" id="flip">↓ 최근 것 먼저</button>
+        <a class="btn line" href="?raw=1">원본 표</a>
+        <a class="btn" href="">↻ 새로고침</a>
+      </div>
     </div>
-    <div class="meta">구글 시트와 실시간 연동(45초 내 재클릭은 캐시로 즉시 표시). 열 제목의 오른쪽 끝을 드래그하면 열 너비가, 위 슬라이더로 행 높이가 조절되며, [💾 저장]을 누르면 계속 유지됩니다. K~N열은 손님 제출 기록입니다.</div>
-    <div class="tablebox" id="tablebox">
-      <table>
-        <thead>
-          <tr><% ['#','No','메모','MP번호','내용(넘버·품종명)','E','F','G','H','I','생성넘버','제출자명','연락처','제출일','등록상태'].forEach(function (h) { %><th><div class="thr"><%= h %></div></th><% }); %></tr>
-        </thead>
-        <tbody>
-          <% values.forEach(function (row, i) {
-               var r = [];
-               for (var c = 0; c < 14; c++) r.push(String((row && row[c] !== undefined && row[c] !== null) ? row[c] : ''));
-               if (i === 0) return; // 원본 제목줄(긴 설명)은 생략
-               if (!r.join('').trim()) return;
-          %>
-          <tr>
-            <td class="num"><%= i + 1 %></td>
-            <td><%= r[0] %></td>
-            <td><%= r[1].length > 60 ? r[1].slice(0, 60) + '…' : r[1] %></td>
-            <td><%= r[2] %></td>
-            <td><%= r[3] %></td>
-            <td><%= r[4] %></td>
-            <td><%= r[5] %></td>
-            <td><%= r[6] %></td>
-            <td><%= r[7] %></td>
-            <td><%= r[8] %></td>
-            <td class="num"><%= r[9] %></td>
-            <td class="sub"><%= r[10] %></td>
-            <td class="sub"><%= r[11] %></td>
-            <td class="sub"><%= r[12] %></td>
-            <td class="sub"><%= r[13] %></td>
-          </tr>
-          <% }); %>
-        </tbody>
-      </table>
+    <div class="find"><input id="q" type="search" placeholder="🔍 넘버 · 품종명 · 가져간 사람 · 제출자로 찾기" autocomplete="off" /></div>
+    <div class="list" id="list">
+      <% if (!view.rows.length) { %><div class="none">이 탭에 적힌 개체가 없습니다.</div><% } %>
+      <% view.rows.forEach(function (r) {
+           var s = [r.no, r.number, r.name, r.eng, r.latin, r.mp, r.memo, r.raw].concat(r.fields.map(function (f) { return f.value; })).concat(r.sub ? [r.sub.name, r.sub.phone, r.sub.status] : []).join(' ').toLowerCase();
+      %>
+      <div class="it" data-s="<%= s %>">
+        <div class="no"><%= r.no || '·' %></div>
+        <div>
+          <% if (r.number || r.name) { %>
+            <% if (r.number) { %><div class="num"><%= r.number %></div><% } %>
+            <div class="nm"><%= r.name || '(이름 없음)' %><% if (r.eng || r.latin) { %><small><%= [r.eng, r.latin].filter(Boolean).join(' · ') %></small><% } %></div>
+          <% } else { %>
+            <div class="raw"><%= r.raw.length > 160 ? r.raw.slice(0, 160) + '…' : r.raw %></div>
+          <% } %>
+          <% var etc = []; if (r.mp) etc.push('MP ' + r.mp); if (r.extra && r.extra.length && (r.number || r.name)) etc.push(r.extra.join(' / ')); %>
+          <% if (etc.length || r.memo) { %><div class="etc"><%= etc.join(' · ') %><% if (r.memo) { %><%= etc.length ? ' · ' : '' %><% if (r.memoUrl) { %><a href="<%= r.memo %>" target="_blank" rel="noopener">🔗 상품 링크</a><% } else { %>메모: <%= r.memo.length > 50 ? r.memo.slice(0, 50) + '…' : r.memo %><% } %><% } %></div><% } %>
+          <% if (r.sub) { %><div class="sub">📝 손님 제출: <%= [r.sub.name, r.sub.phone, r.sub.date, r.sub.status].filter(Boolean).join(' · ') %></div><% } %>
+        </div>
+        <div class="f">
+          <% r.fields.forEach(function (f) { %><div><span><%= f.label %></span><b class="<%= f.label === '뽑음' && f.value.indexOf('✓') === 0 ? 'ok' : '' %>"><%= f.value %></b></div><% }); %>
+        </div>
+      </div>
+      <% }); %>
+      <div class="none" id="nohit" style="display:none">찾는 개체가 없습니다.</div>
+    </div>
+    <div class="meta">
+      구글 시트 「<%= tab %>」 탭을 그대로 읽어 보여 줍니다 (시트는 바꾸지 않음 · 45초 안에 다시 열면 저장된 것).
+      「뽑음」: ✓ 둘 다 = 라벨 둘 다 · 영문판만 · 한글판만 (시트 맨 위 설명 기준).
+      <% if (view.example) { %>탭 맨 위 작성 예시 줄(No 0)은 숨겼습니다.<% } %>
     </div>
   </div>
   <script>
-    // 열 너비·행 높이 조절 + 저장 (이 컴퓨터 브라우저에 기억됩니다)
-    var KEY = 'ark-sheet-layout-<%= key %>';
-    var ths = Array.prototype.slice.call(document.querySelectorAll('thead th .thr'));
-    var rowH = document.getElementById('rowH');
-    var tbl = document.querySelector('table');
-
-    function applyRowHeight(h) {
-      var style = document.getElementById('rowHStyle');
-      if (!style) { style = document.createElement('style'); style.id = 'rowHStyle'; document.head.appendChild(style); }
-      style.textContent = 'tbody td { height:' + h + 'px; max-height:' + h + 'px; }';
-    }
-    rowH.addEventListener('input', function () { applyRowHeight(rowH.value); });
-
-    // 저장된 레이아웃 복원
-    try {
-      var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (saved) {
-        (saved.widths || []).forEach(function (w, i) { if (ths[i] && w) { ths[i].style.width = w + 'px'; ths[i].parentElement.style.width = w + 'px'; } });
-        if (saved.rowH) { rowH.value = saved.rowH; applyRowHeight(saved.rowH); }
-      } else { applyRowHeight(rowH.value); }
-    } catch (e) { applyRowHeight(rowH.value); }
-
-    document.getElementById('saveLayout').addEventListener('click', function () {
-      var widths = ths.map(function (th) { th.parentElement.style.width = th.offsetWidth + 'px'; return th.offsetWidth; });
-      try { localStorage.setItem(KEY, JSON.stringify({ widths: widths, rowH: rowH.value })); } catch (e) {}
-      this.classList.add('saved'); this.textContent = '✔ 저장됨';
-      var b = this; setTimeout(function () { b.classList.remove('saved'); b.textContent = '💾 저장'; }, 1500);
-    });
+    (function () {
+      var q = document.getElementById('q'), list = document.getElementById('list'), cnt = document.getElementById('cnt'), nohit = document.getElementById('nohit');
+      var items = Array.prototype.slice.call(list.querySelectorAll('.it'));
+      function filter() {
+        var w = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean), n = 0;
+        items.forEach(function (el) { var s = el.getAttribute('data-s'); var hit = w.every(function (x) { return s.indexOf(x) >= 0; }); el.style.display = hit ? '' : 'none'; if (hit) n++; });
+        cnt.textContent = w.length ? (n + '개 찾음 / ' + items.length + '개') : (items.length + '개');
+        nohit.style.display = (items.length && !n) ? '' : 'none';
+      }
+      q.addEventListener('input', filter);
+      var flip = document.getElementById('flip'), rev = false;
+      flip.addEventListener('click', function () {
+        rev = !rev; items.slice().reverse().forEach(function (el) { list.insertBefore(el, nohit); }); items.reverse();
+        flip.textContent = rev ? '↑ 처음 것 먼저' : '↓ 최근 것 먼저';
+      });
+    })();
   </script>
 </body>
 </html>

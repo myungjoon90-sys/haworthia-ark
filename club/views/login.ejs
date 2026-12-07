@@ -36,6 +36,8 @@
       <input class="in" id="nick" maxlength="16" placeholder="<%= t('2~16자, 띄어쓰기 없이') %>">
       <label style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;font-size:13px;color:var(--sub)"><input type="checkbox" id="agree" style="margin-top:3px;width:18px;height:18px">
         <span><%= t('[필수] 만 14세 이상이며, 개인정보 수집·이용에 동의합니다 — 휴대폰 번호는 로그인·본인 확인에만 쓰며, 다른 회원에게 보이지 않습니다.') %> <a href="<%= B %>/privacy" target="_blank" style="text-decoration:underline"><%= t('개인정보처리방침') %></a></span></label>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:13px;color:var(--sub)"><input type="checkbox" id="agree2" style="margin-top:3px;width:18px;height:18px">
+        <span><%= t('[필수] 이용약관에 동의합니다 — 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.') %> <a href="<%= B %>/terms" target="_blank" style="text-decoration:underline"><%= t('이용약관') %></a></span></label>
       <button class="btn gold" id="nickbtn" type="button" style="margin-top:14px"><%= t('가입하기') %></button>
     </div>
     <div class="err" id="lerr"></div>

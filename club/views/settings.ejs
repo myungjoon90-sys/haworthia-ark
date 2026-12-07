@@ -14,6 +14,12 @@
     <% } else { %><a class="kakaobtn sm" href="<%= B %>/auth/kakao?mode=link&next=<%= encodeURIComponent(B + '/settings') %>"><%= t('카카오 연결하기') %></a><% } %>
   </div>
   <% } %>
+  <div class="it"><span><%= t('차단한 회원') %></span><b><%= t('{n}명', { n: blockedUsers.length }) %></b>
+    <% if (blockedUsers.length) { %><div class="blist"><% blockedUsers.forEach(function (bu) { %>
+      <span class="bchip"><a href="<%= B %>/u/<%= encodeURIComponent(bu.nick) %>"><%= bu.nick %></a> <button class="btn line s" data-act="/api/unblock" data-body='<%= JSON.stringify({ nick: bu.nick }) %>' data-go="reload"><%= t('차단 해제') %></button></span>
+    <% }); %></div><% } else { %><small><%= t('회원 페이지에서 「차단」을 누르면 그 회원의 게시물·댓글·알림이 보이지 않습니다.') %></small><% } %>
+  </div>
+  <a class="it lnk" href="<%= B %>/terms"><span><%= t('이용약관') %></span><b>›</b></a>
   <a class="it lnk" href="<%= B %>/privacy"><span><%= t('개인정보처리방침') %></span><b>›</b></a>
   <form method="post" action="<%= B %>/logout" class="it lnk"><button type="submit"><span><%= t('로그아웃') %></span><b>›</b></button></form>
   <a class="it lnk red" href="<%= B %>/leave"><span><%= t('회원 탈퇴') %></span><b>›</b></a>

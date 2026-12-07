@@ -14,11 +14,38 @@
     clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('on'); }, 2600);
   }
   window.clubToast = toast;
-  function api(url, body) {
+  function api0(url, body) {
     return fetch(B + url, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body || {}), credentials: 'same-origin',
     }).then(function (r) { return r.json().catch(function () { return { ok: false, error: L('서버 응답 오류') }; }); });
+  }
+  // v33.6 이용약관: 서버가 「동의가 필요합니다」(need:'terms')라고 하면 동의 창을 띄우고, 동의하면 같은 요청을 다시 보낸다
+  var termsBusy = null;
+  function termsGate() {
+    if (termsBusy) return termsBusy;
+    termsBusy = new Promise(function (done) {
+      var bg = document.createElement('div'); bg.className = 'tgate';
+      bg.innerHTML = '<div class="tbox"><h3></h3><p></p><a target="_blank"></a><div class="tbtns"><button type="button" class="btn line s tno"></button><button type="button" class="btn gold s tyes"></button></div></div>';
+      bg.querySelector('h3').textContent = L('이용약관 동의');
+      bg.querySelector('p').textContent = L('게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.');
+      var a = bg.querySelector('a'); a.href = B + '/terms'; a.textContent = L('이용약관 보기');
+      bg.querySelector('.tno').textContent = L('취소'); bg.querySelector('.tyes').textContent = L('동의합니다');
+      function close(ok) { bg.remove(); termsBusy = null; done(ok); }
+      bg.querySelector('.tno').onclick = function () { close(false); };
+      bg.querySelector('.tyes').onclick = function () {
+        api0('/api/terms/agree').then(function (r) { if (r.ok) close(true); else { toast(r.error || L('실패했습니다.')); close(false); } });
+      };
+      document.body.appendChild(bg);
+    });
+    return termsBusy;
+  }
+  window.clubTermsGate = termsGate;
+  function api(url, body) {
+    return api0(url, body).then(function (r) {
+      if (r && r.need === 'terms') return termsGate().then(function (ok) { return ok ? api0(url, body) : r; });
+      return r;
+    });
   }
   window.clubApi = api;
   function needLogin() {
@@ -548,17 +575,24 @@
         fd.append('t' + i, s.thumb, 't' + i + '.jpg');
         fd.append('w' + i, s.w); fd.append('h' + i, s.h);
       });
+      function send() {
       var xhr = new XMLHttpRequest();
       xhr.open('POST', B + '/api/posts');
       xhr.upload.onprogress = function (ev) { if (ev.lengthComputable) btn.textContent = L('올리는 중… {p}%', { p: Math.round(ev.loaded / ev.total * 100) }); };
       xhr.onload = function () {
         var r = {}; try { r = JSON.parse(xhr.responseText); } catch (x) { r = { ok: false, error: L('서버 응답 오류') }; }
+        if (r.need === 'terms') {   // v33.6 처음 올릴 때 이용약관 동의 → 동의하면 다시 올림
+          termsGate().then(function (ok) { if (ok) send(); else { btn.disabled = false; btn.textContent = L('등록'); } });
+          return;
+        }
         if (!r.ok) { btn.disabled = false; btn.textContent = L('등록'); err.textContent = r.error; err.style.display = 'block'; return; }
         location.href = r.url;
       };
       xhr.onerror = function () { btn.disabled = false; btn.textContent = L('등록'); err.textContent = L('인터넷 연결을 확인해 주세요.'); err.style.display = 'block'; };
       btn.textContent = L('올리는 중…');
       xhr.send(fd);
+      }
+      send();
       });
     });
   }
@@ -605,7 +639,7 @@
     };
     $('#nickbtn').onclick = function () {
       good(); var b = this; b.disabled = true;
-      api('/api/auth/signup', { signup: signup, nick: $('#nick').value, agree: $('#agree').checked, kakao: kakao }).then(function (r) {
+      api('/api/auth/signup', { signup: signup, nick: $('#nick').value, agree: $('#agree').checked, agree_terms: !!($('#agree2') && $('#agree2').checked), kakao: kakao }).then(function (r) {
         b.disabled = false;
         if (!r.ok) return bad(r.error);
         if (r.ark) toast(L('방주 멤버로 확인되었습니다 ✦'));
