@@ -791,6 +791,17 @@ function applyClubPhotos(groups) {
   return groups;
 }
 
+// v34.6 (2026-12-07 사장님: 「방주 갤러리에서 아직 사진이 없는 것은 가장 하단으로」)
+//  각 작출자 묶음 안에서 사진 있는 품종 먼저(시트 순서 그대로) → 사진 없는 품종은 맨 아래 · 사진이 하나도 없는 작출자 묶음도 맨 아래로
+//  (클럽 대표 사진이 붙은 품종은 사진 있는 것으로 셈 · 관리자 「갤러리 사진」 화면은 그대로 — 거기선 빈 것 먼저)
+function photoFirst(groups) {
+  const has = (v) => !!String((v && v.사진URL) || '').trim();
+  for (const g of groups || []) { const list = g.품종 || []; g.품종 = list.filter(has).concat(list.filter((v) => !has(v))); }
+  const withPh = (groups || []).filter((g) => (g.품종 || []).some(has));
+  const none = (groups || []).filter((g) => !(g.품종 || []).some(has));
+  if (groups) groups.splice(0, groups.length, ...withPh, ...none);
+  return groups;
+}
 app.get('/list', async (req, res) => {
   const isMember = !!(req.session && req.session.memberNo);
   try {
@@ -798,6 +809,7 @@ app.get('/list', async (req, res) => {
     // v33.9 동영상: 시트 J열 유튜브 링크 → 재생 주소
     const yt = require('./lib/youtube');
     for (const g of groups) for (const v of g.품종 || []) { const p = yt.parseYoutube(v.동영상); v.영상 = p ? { src: yt.embedUrl(p), shorts: p.shorts } : null; }
+    photoFirst(groups);
     const ownership = isMember ? await sheets.getOwnershipMap().catch(() => ({})) : {};
     res.render('ark_list', { groups, isMember, ownership, error: null });
   } catch (err) {

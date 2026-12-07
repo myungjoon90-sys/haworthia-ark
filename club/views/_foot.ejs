@@ -10,6 +10,40 @@
   <a href="<%= B %>/me" class="<%= tb==='me'?'on':'' %>"><span class="ic">🪴</span><%= t('온실') %></a>
 </div></nav>
 <div id="toast" class="toast"></div>
+<% if (typeof evPop !== 'undefined' && evPop) { var EP = evPop, EC = EP.cfg, P = tfEv; %>
+<%# v34.6 활동왕 안내 창 (시안 C) — 처음엔 숨겨 두고, 오늘 하루 안 보기·이번 방문 닫기를 확인한 뒤에만 띄움 %>
+<div class="evpop" id="evpop" data-k="<%= EP.key %>" hidden role="dialog" aria-modal="true" aria-labelledby="evpopT">
+  <div class="evpop-box">
+    <button type="button" class="evpop-x" data-evpop="close" aria-label="<%= t('닫기') %>">✕</button>
+    <div class="evpop-hd"><div class="ic">🏆</div><b id="evpopT"><%= P(EC.title) %></b>
+      <span><%= t('{d}까지', { d: EP.endYmd.slice(5).replace('-', '/') }) %><% if (EC.announce) { %> · <%= t('{d} 발표', { d: P(EC.announce) }) %><% } %></span></div>
+    <div class="evpop-bd">
+      <div class="ln">📸 <%= t('사진 게시물 1개') %> <b><%= t('{n}점', { n: EC.postPt }) %></b> <small>(<%= t('하루 {n}개까지', { n: EC.postDay }) %>)</small></div>
+      <div class="ln">💬 <%= t('다른 회원 게시물 댓글 1개') %> <b><%= t('{n}점', { n: EC.cmtPt }) %></b> <small>(<%= t('하루 {n}개까지', { n: EC.cmtDay }) %>)</small></div>
+      <div class="pz"><%= EP.groups.slice(0, 3).map(function (g) { return (g.from === g.to ? t('{n}위', { n: g.from }) : t('{a}~{b}위', { a: g.from, b: g.to })) + ' ' + P(g.label); }).join(' · ') %><%= EP.groups.length > 3 ? ' · ' + t('{n}위까지 시상', { n: EP.groups[EP.groups.length - 1].to }) : '' %></div>
+    </div>
+    <div class="evpop-ft"><button type="button" class="no" data-evpop="today"><%= t('오늘 하루 안 보기') %></button><a class="go" href="<%= B %>/event" data-evpop="go"><%= t('자세히 보기 →') %></a></div>
+  </div>
+</div>
+<script>(function () {
+  var el = document.getElementById('evpop'); if (!el) return;
+  var k = el.getAttribute('data-k'), d = new Date(), today = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  function get(s, key) { try { return s.getItem(key); } catch (e) { return null; } }
+  function set(s, key, v) { try { s.setItem(key, v); } catch (e) {} }
+  if (get(window.localStorage, k) === today || get(window.sessionStorage, k)) return;
+  function close(day) { set(window.sessionStorage, k, '1'); if (day) set(window.localStorage, k, today); el.hidden = true; document.documentElement.classList.remove('evpop-on'); }
+  el.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-evpop]');
+    if (e.target === el) return close(false);
+    if (!b) return;
+    var a = b.getAttribute('data-evpop');
+    if (a === 'go') { set(window.sessionStorage, k, '1'); return; }
+    close(a === 'today');
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !el.hidden) close(false); });
+  el.hidden = false; document.documentElement.classList.add('evpop-on');
+})();</script>
+<% } %>
 <script>window.CLUB_I18N=<%- JSON.stringify(jsDict) %>;</script>
 <script src="<%= B %>/static/club.js?v=<%= VERSION %>"></script>
 </body>

@@ -2481,5 +2481,30 @@ module.exports = {
  "게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.": ["Please agree to the Terms of Use to post photos and comments. You may not post other people's photos, abusive language, ads or illegal content; violations may be removed and the account restricted.", "发布帖子和评论前，请同意使用条款。不得发布他人的照片、辱骂、广告或违法内容，违规内容可能被删除并限制使用。", "發布貼文和留言前，請同意使用條款。不得發布他人的照片、辱罵、廣告或違法內容，違規內容可能被刪除並限制使用。"],
  "이용약관 보기": ["View the Terms of Use", "查看使用条款", "查看使用條款"],
  "취소": ["Cancel", "取消", "取消"],
- "동의합니다": ["I agree", "同意", "同意"]
+ "동의합니다": ["I agree", "同意", "同意"],
+ "오늘 하루 안 보기": [
+  "Don't show again today",
+  "今天不再显示",
+  "今天不再顯示"
+ ],
+ "자세히 보기 →": [
+  "See details →",
+  "查看详情 →",
+  "查看詳情 →"
+ ],
+ "{d} 발표": [
+  "winners announced {d}",
+  "{d} 公布",
+  "{d} 公布"
+ ],
+ "사진 게시물 1개": [
+  "1 photo post",
+  "1 篇图片帖子",
+  "1 篇圖片貼文"
+ ],
+ "하루 {n}개까지": [
+  "up to {n} a day",
+  "每天最多 {n} 个",
+  "每天最多 {n} 個"
+ ]
 };

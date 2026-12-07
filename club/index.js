@@ -23,7 +23,8 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
+const VERSION = 'club-15';  // v34.6 활동왕 안내 창 — 폰이 새 css 를 받도록
+// (예전) const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----
 //  글 = 숨김·삭제 안 된 내 글 / 댓글 = 남의 글에 단 댓글 (내 글에 단 것·숨김·삭제 제외)
@@ -65,6 +66,18 @@ function mountClub(app, deps) {
   // 운영자가 적은 글(이벤트 이름·상품)은 번역표에 있을 때만 바꿈 — 나머지는 적은 그대로
   const tfOf = (t) => (x) => (I18N_DICT[x] ? t(x) : x);
   // 피드 맨 위 이벤트 띠 (켜져 있고 시작한 뒤에만)
+  // v34.6 (2026-12-07 사장님: 「클럽 들어오는 사람들이 클릭하면 볼 수 있도록」 · 시안 C): 클럽에 들어오면 한 번 뜨는 활동왕 안내 창
+  //  - 이벤트가 켜져 있고 진행 중(시작~마감)일 때만 · 이벤트 화면·글쓰기·운영·로그인·약관 같은 화면에서는 안 뜸
+  //  - 「오늘 하루 안 보기」 = 그 기기에서 오늘은 안 뜸 · ✕/바깥 누르기 = 이번 방문 동안 안 뜸 (폰 저장칸 · 서버에 안 적음)
+  const EVPOP_SKIP = /^\/(event|admin|login|write|settings|leave|terms|privacy|msg|api|static|_)/;
+  function eventPop(req) {
+    if (req.method !== 'GET' || EVPOP_SKIP.test(req.path)) return null;
+    const c = ev.cfg();
+    if (!c.on || !c.start) return null;
+    const t = now();
+    if (t < c.start || t > c.end) return null;
+    return { key: 'club_evpop_' + c.start, cfg: c, groups: ev.groups(c.prizes), endYmd: ev.kstYmd(c.end) };
+  }
   function eventBand(req) {
     const c = ev.cfg();
     if (!c.on) return null;
@@ -155,6 +168,7 @@ function mountClub(app, deps) {
       jsDict: jsDict(req.lang),
       kakaoOn: kakaoOn(),
     });
+    try { res.locals.evPop = eventPop(req); res.locals.tfEv = tfOf(req.t); } catch (e) { res.locals.evPop = null; }
     next();
   });
   // 번역이 빠진 문장 모으기 (시험 모드에서 /club/_missing 으로 확인)
