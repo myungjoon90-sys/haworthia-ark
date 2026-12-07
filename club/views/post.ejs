@@ -1,7 +1,11 @@
 <%- include('_head') %>
 <div style="padding-top:6px"></div>
+<% if (c.board) { %>
+<%# v35.8 게시판 글: 말머리 · 제목 %>
+<div class="bhead"><a class="hd hd-<%= c.board %>" href="<%= B %>/board?c=<%= c.board %>">💬 <%= t('게시판') %> · <%= t(c.catName) %></a><h1><%= c.btitle %></h1></div>
+<% } %>
 <%- include('_card', { c: c, full: true, followBtn: !(me && me.id === c.user.id) && !followingAuthor }) %>
-<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-2px 2px 8px">
+<div style="display:<%= c.board ? 'none' : 'flex' %>;align-items:center;gap:8px;flex-wrap:wrap;margin:-2px 2px 8px">
   <a class="chip" href="<%= B %>/?s=<%= c.species || 'etc' %>" style="padding:5px 12px;font-size:12.5px"><%= t('종') %> · <%= c.speciesLabel %></a>
   <% if (isAdmin) { %>
   <select class="in" style="width:auto;padding:6px 10px;font-size:13px" onchange="clubApi('/api/admin/post-species',{post_id:<%= c.id %>,species:this.value}).then(function(r){if(!r.ok)return clubToast(r.error);location.reload();})">

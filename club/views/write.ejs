@@ -1,7 +1,13 @@
 <%- include('_head') %>
-<form id="writeform" data-plant="<%= pick || '' %>" <% if (edit) { %>data-edit="<%= edit.id %>"<% } %>>
-  <div style="padding:16px 0 4px;display:flex;align-items:center"><h1 style="font-size:20px"><%= edit ? t('게시물 수정') : t('사진 등록') %></h1><span id="photocount" style="margin-left:auto;font-size:13px;color:var(--sub)"></span></div>
+<% var BD = (typeof board !== 'undefined' && board) ? board : ''; %>
+<form id="writeform" data-plant="<%= pick || '' %>" <% if (edit) { %>data-edit="<%= edit.id %>"<% } %> data-board="<%= BD %>">
+  <div style="padding:16px 0 4px;display:flex;align-items:center"><h1 style="font-size:20px"><%= BD ? (edit ? t('게시판 글 수정') : t('게시판 글쓰기')) : (edit ? t('게시물 수정') : t('사진 등록')) %></h1><span id="photocount" style="margin-left:auto;font-size:13px;color:var(--sub)"></span></div>
 
+  <% if (BD) { %>
+  <%# v35.8 게시판: 말머리 · 제목 (사진은 넣어도 되고 안 넣어도 됨) %>
+  <div class="bchips" id="bcat" style="margin-top:6px"><% boards.forEach(function (b) { %><button type="button" data-c="<%= b[0] %>" class="<%= BD === b[0] ? 'on' : '' %>"><%= t(b[1]) %></button><% }); %></div>
+  <input class="in" id="btitle" maxlength="80" placeholder="<%= t('제목') %>" value="<%= edit ? (edit.title || '') : '' %>" style="margin:4px 0 10px">
+  <% } %>
   <% if (!edit) { %>
   <div class="pick">
     <label><input type="file" accept="image/*" capture="environment"><span>📷</span><%= t('사진 찍기') %></label>
@@ -15,6 +21,7 @@
   <p class="hint"><%= edit.photos.length > 1 ? t('사진을 누르면 대표 사진으로 바뀝니다. 사진 추가·삭제는 할 수 없습니다.') : t('사진은 변경할 수 없습니다. 내용과 식물만 수정할 수 있습니다.') %></p>
   <% } %>
 
+  <% if (!BD) { %>
   <label class="f"><%= t('식물 선택') %> <span style="font-weight:400;color:var(--sub)">— <%= t('선택하면 내 온실에 성장 기록으로 저장됩니다') %></span></label>
   <div class="plpick">
     <button type="button" data-id="" class="<%= !pick ? 'on' : '' %>"><%= t('선택 안 함') %></button>
@@ -31,12 +38,13 @@
     <% spList.forEach(function (x) { %><button type="button" data-sp="<%= x.id %>"><%= spLabel(x) %></button><% }); %>
     <button type="button" data-sp="etc"><%= t('ETC') %></button>
   </div>
+  <% } %>
 
-  <label class="f"><%= t('내용') %> <span style="font-weight:400;color:var(--sub)">— <%= t('#을 입력하면 품종명이 표시됩니다') %></span></label>
+  <label class="f"><%= t('내용') %><% if (!BD) { %> <span style="font-weight:400;color:var(--sub)">— <%= t('#을 입력하면 품종명이 표시됩니다') %></span><% } %></label>
   <div class="acwrap">
-    <textarea class="in" id="body" data-tags maxlength="2000" placeholder="<%= t('#미카엘의심장 3달 키운 모습이에요. 창이 많이 맑아졌어요.') %>"><%= edit ? edit.body : (preTag ? '#' + preTag + ' ' : '') %></textarea>
+    <textarea class="in" id="body" <%= BD ? '' : 'data-tags' %> maxlength="2000" placeholder="<%= BD ? t('자유롭게 적어 주세요.') : t('#미카엘의심장 3달 키운 모습이에요. 창이 많이 맑아졌어요.') %>"><%= edit ? edit.body : (preTag ? '#' + preTag + ' ' : '') %></textarea>
   </div>
-  <% if (edit) { %>
+  <% if (edit && !BD) { %>
   <%# v34.9 (사장님: 「태그 수정도 할 수 있게」) — 지금 붙은 태그를 칩으로 · ✕ = 내용에서 그 #태그를 뺌 · ＋ = 내용 끝에 # 넣고 자동완성 %>
   <div class="etags" id="etags" data-list='<%= JSON.stringify(edit.tagList || []) %>'>
     <span class="lab"><%= t('태그') %></span><span id="etagchips"></span>
@@ -44,10 +52,10 @@
   </div>
   <p class="hint" style="margin-top:4px"><%= t('✕를 누르면 내용에서 빠집니다. 내용의 #품종명을 직접 고쳐도 됩니다. 선택한 식물의 이름도 태그로 붙습니다.') %></p>
   <% } %>
-  <% if (popular.length) { %>
+  <% if (!BD && popular.length) { %>
   <div class="taghint"><% popular.forEach(function (x) { %><button type="button" data-addtag="<%= T.tagWord(x.label) %>">#<%= T.tagWord(x.label) %></button><% }); %></div>
   <% } %>
-  <p class="hint" style="margin-top:8px"><%= t('띄어쓰기와 관계없이 같은 품종으로 묶입니다. (#미카엘의심장 = #미카엘의 심장)') %></p>
+  <% if (!BD) { %><p class="hint" style="margin-top:8px"><%= t('띄어쓰기와 관계없이 같은 품종으로 묶입니다. (#미카엘의심장 = #미카엘의 심장)') %></p><% } %>
 
   <div class="err" id="werr"></div>
   <button class="btn gold" id="wsubmit" type="submit" style="margin:18px 0 10px"><%= edit ? t('저장') : t('등록') %></button>

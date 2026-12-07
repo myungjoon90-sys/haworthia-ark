@@ -1,0 +1,4 @@
+<%# v35.8 게시판 줄 — 말머리 · 제목 · 사진 표시 · 닉네임 · 시간 · 댓글 · 좋아요 %>
+<% var NFB = (typeof navFrom !== 'undefined' && navFrom) ? '?from=' + encodeURIComponent(navFrom) : ''; %>
+<% list.forEach(function (x) { %><a class="brow" href="<%= B %>/p/<%= x.id %><%= NFB %>"><span class="hd hd-<%= x.board %>"><%= t(x.catName) %></span><b><%= x.title || String(x.body || '').replace(/\s+/g, ' ').slice(0, 40) %></b><% if (x.phn) { %><span class="ph">📷<%= x.phn > 1 ? ' ' + x.phn : '' %></span><% } %><small><%= x.nick %> · <%= ago(x.created_at) %><% if (x.cm) { %> · 💬 <%= x.cm %><% } %><% if (x.lk) { %> · ♡ <%= x.lk %><% } %></small></a><% }); %>
+<% if (more) { %><button class="btn line moreb" data-more="<%= next %>" data-target="blist"><%= t('더 보기') %></button><% } %>

@@ -76,7 +76,7 @@ function makeEvent({ q, now }) {
     const S = new Map();
     const get = (id) => { let s = S.get(id); if (!s) { s = { userId: id, pts: 0, posts: 0, cmts: 0, lastAt: 0, dp: new Map(), dc: new Map(), dpc: new Set() }; S.set(id, s); } return s; };
     const posts = q(`SELECT p.id, p.user_id, p.created_at FROM posts p
-                     WHERE p.deleted=0 AND p.hidden=0 AND p.created_at>=? AND p.created_at<=?
+                     WHERE p.deleted=0 AND p.hidden=0 AND p.board='' AND p.created_at>=? AND p.created_at<=?   -- v35.8 게시판 글은 게시물 점수 없음
                        AND EXISTS(SELECT 1 FROM photos ph WHERE ph.post_id=p.id) ORDER BY p.created_at, p.id`).all(c.start, t1);
     const cmts = q(`SELECT c.id, c.user_id, c.post_id, c.body, c.created_at FROM comments c JOIN posts p ON p.id=c.post_id
                     WHERE c.deleted=0 AND c.hidden=0 AND p.deleted=0 AND p.hidden=0 AND p.user_id<>c.user_id

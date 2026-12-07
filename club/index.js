@@ -23,7 +23,7 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-20';  // v35.5 카드 설명 한 줄 (v35.4 club-19)
+const VERSION = 'club-21';  // v35.8 게시판·내 온실 (v35.5 club-20)
 // (예전) const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----
@@ -202,7 +202,7 @@ function mountClub(app, deps) {
     '{n}/10장', '새 식물 이름을 입력해 주세요.', '저장하는 중…', '저장', '사진 또는 내용을 입력해 주세요.', '올리는 중… {p}%', '등록', '서버 응답 오류',
     '인터넷 연결을 확인해 주세요.', '올리는 중…', '보내는 중…', '인증번호 받기', '시험 모드: 인증번호 {code}', '방주 멤버로 확인되었습니다 ✦',
     '보증서 확인 중…', '보증서 연결하기', '🛡 정품으로 연결되었습니다 ({how})', '연결 신청이 접수되었습니다. 운영자 확인 후 🛡 배지가 붙습니다.',
-    '아래 공유 버튼 → 「홈 화면에 추가」', '새 태그로 입력', '내 온실', '태그', '태그가 없습니다', '빼기', '국가를 먼저 선택해 주세요.', '게시물 {n}개', '품종명', '휴대폰 번호', '구매자 전용 링크', '정품 등록 번호 일치',
+    '아래 공유 버튼 → 「홈 화면에 추가」', '새 태그로 입력', '내 온실', '제목을 2자 이상 입력해 주세요.', '내용을 입력해 주세요.', '태그', '태그가 없습니다', '빼기', '국가를 먼저 선택해 주세요.', '게시물 {n}개', '품종명', '휴대폰 번호', '구매자 전용 링크', '정품 등록 번호 일치',
     '＋ 팔로우', '팔로잉', '휴대폰 알림이 설정되었습니다.', '휴대폰 알림이 해제되었습니다.', '이 기기는 알림을 지원하지 않습니다.', '알림을 받으려면 권한 허용이 필요합니다. 휴대폰 설정에서 허용해 주세요.',
     '켜기', '끄기', '켜는 중…', '만드는 중…', '사진이 저장되었습니다.', '주소를 복사했습니다.', '사진을 만들지 못했습니다.',
     '{n}일 성장일기', '{n}일의 변화', '▼ {n}일 뒤', '기록 {n}개', '사진으로 보는 하월시아 성장 기록', '하월시아 클럽', '닫기',
@@ -422,7 +422,9 @@ function mountClub(app, deps) {
       (SELECT COUNT(*) FROM likes l WHERE l.post_id=p.id AND l.created_at>=? AND l.user_id<>p.user_id)
     + 2*(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.created_at>=? AND c.user_id<>p.user_id AND c.hidden=0 AND c.deleted=0)
   )`;
-  const VISIBLE = 'p.hidden=0 AND p.deleted=0';
+  const VISIBLE = "p.hidden=0 AND p.deleted=0 AND p.board=''";   // v35.8 게시판 글은 사진 피드·태그·인기에 안 섞임
+  const BOARDS = [['free', '자유'], ['qna', '질문'], ['info', '정보'], ['share', '나눔']];
+  const BOARD_NAME = Object.fromEntries(BOARDS);
   function since30() { return now() - 30 * DAY; }
 
   // 태그 대표 게시물: 📌 지정 → 30일 점수 1위 → 최신
@@ -653,7 +655,11 @@ function mountClub(app, deps) {
       if (parts[0] === 'u') {
         const uid = parseInt(parts[1], 10); if (!uid) return null;
         const own = req.user && req.user.id === uid;
-        return q(`SELECT p.id FROM posts p WHERE p.user_id=? AND p.deleted=0 ${own || req.isAdmin ? '' : 'AND p.hidden=0'} ORDER BY p.id DESC LIMIT ?`).all(uid, LIM).map((x) => x.id);
+        return q(`SELECT p.id FROM posts p WHERE p.user_id=? AND p.deleted=0 AND p.board='' ${own || req.isAdmin ? '' : 'AND p.hidden=0'} ORDER BY p.id DESC LIMIT ?`).all(uid, LIM).map((x) => x.id);
+      }
+      if (parts[0] === 'b') {   // 게시판 순서
+        const bc = BOARD_NAME[parts[1]] ? parts[1] : '';
+        return q(`SELECT p.id FROM posts p WHERE p.deleted=0 AND p.hidden=0 AND p.board<>'' ${bc ? 'AND p.board=?' : ''} ORDER BY p.id DESC LIMIT ?`).all(...(bc ? [bc, LIM] : [LIM])).map((x) => x.id);
       }
       if (parts[0] === 't') {
         const key = resolveTag(T.tagKey(parts[1] || '')); if (!key) return null;
@@ -685,6 +691,8 @@ function mountClub(app, deps) {
     const blk = blockedIds(req.user && req.user.id);
     let ids = navIds(from, req);
     let ctx = from;
+    const isBoard = !!(q('SELECT board FROM posts WHERE id=?').get(id) || {}).board;
+    if (isBoard && (!ids || ids.indexOf(id) < 0)) { ids = navIds('b:all', req); ctx = 'b:all'; }
     if (!ids || ids.indexOf(id) < 0) {   // 들어온 목록에 없으면 피드 최신순
       ctx = 'f:new::';
       const newer = q(`SELECT p.id, p.user_id FROM posts p WHERE ${VISIBLE} AND p.id>? ORDER BY p.id ASC LIMIT 30`).all(id).filter((x) => !blk.has(x.user_id));
@@ -726,6 +734,7 @@ function mountClub(app, deps) {
       moreList = cards(ids, req.user);
     }
     c.speciesLabel = spLabelById(c.species, req.lang);
+    c.board = p.board || ''; c.btitle = p.title || ''; c.catName = BOARD_NAME[p.board] || '';
     // 성장일기: 이 글의 태그마다 같은 사람 기록이 2개 이상이면 붙인다 (기록 많은 태그 먼저, 최대 2개)
     const diaries = c.photos.length ? c.tags.map((tg) => {
       const entries = diaryOf(p.user_id, tg.key, req.user, { plantId: p.plant_id || 0, admin: req.isAdmin });
@@ -765,7 +774,28 @@ function mountClub(app, deps) {
     const spMap = {};
     for (const t of q('SELECT key, species FROM tags WHERE species IS NOT NULL').all()) spMap[t.key] = t.species;
     for (const t of q("SELECT key, merged_into FROM tags WHERE merged_into<>''").all()) { const to = resolveTag(t.key); if (spMap[to]) spMap[t.key] = spMap[to]; }
-    page(res, 'write', { plants, popular, spList: speciesList(), spMap, pick: parseInt(req.query.plant, 10) || (edit ? edit.plant_id : 0), preTag, edit, title: edit ? '게시물 수정' : '사진 등록' });
+    const board = edit ? (edit.board || '') : (BOARD_NAME[req.query.board] ? req.query.board : (req.query.board ? 'free' : ''));
+    page(res, 'write', { board, boards: BOARDS, plants, popular, spList: speciesList(), spMap, pick: parseInt(req.query.plant, 10) || (edit ? edit.plant_id : 0), preTag, edit, title: edit ? '게시물 수정' : '사진 등록' });
+  });
+
+  // v35.8 게시판 목록 (/board?c=free|qna|info|share)
+  r.get('/board', (req, res) => {
+    const c = BOARD_NAME[req.query.c] ? req.query.c : '';
+    const pg = Math.max(0, parseInt(req.query.page, 10) || 0);
+    const blk = blockedIds(req.user && req.user.id);
+    const rows = q(`SELECT p.id, p.user_id, p.board, p.title, p.body, p.created_at, u.nick,
+                      (SELECT COUNT(*) FROM comments m WHERE m.post_id=p.id AND m.deleted=0 AND m.hidden=0) cm,
+                      (SELECT COUNT(*) FROM likes l WHERE l.post_id=p.id) lk,
+                      (SELECT COUNT(*) FROM photos ph WHERE ph.post_id=p.id) phn
+                    FROM posts p JOIN users u ON u.id=p.user_id
+                    WHERE p.deleted=0 AND p.hidden=0 AND p.board<>'' ${c ? 'AND p.board=?' : ''}
+                    ORDER BY p.id DESC LIMIT ? OFFSET ?`).all(...(c ? [c, 31, pg * 30] : [31, pg * 30])).filter((x) => !blk.has(x.user_id));
+    const more = rows.length > 30;
+    const list = rows.slice(0, 30).map((x) => ({ ...x, catName: BOARD_NAME[x.board] || '' }));
+    res.locals.navFrom = 'b:' + (c || 'all');
+    const next = `${req.B}/board?${c ? 'c=' + c + '&' : ''}page=${pg + 1}&frag=1`;
+    if (req.query.frag) return page(res, '_brows', { list, more, next });
+    page(res, 'board', { list, more, next, cat: c, boards: BOARDS, title: '게시판' });
   });
 
   // 태그 페이지
@@ -842,7 +872,7 @@ function mountClub(app, deps) {
                         (SELECT ph.thumb FROM photos ph JOIN posts p ON p.id=ph.post_id WHERE p.plant_id=pl.id AND ${VISIBLE} ORDER BY p.id DESC, ph.ord LIMIT 1) cover
                       FROM plants pl WHERE pl.user_id=? AND pl.deleted=0 ORDER BY (pl.cert_status='ok') DESC, last_at DESC, pl.id DESC`).all(u.id);
     const pg = Math.max(0, parseInt(req.query.page, 10) || 0);
-    const rows = q(`SELECT p.id FROM posts p WHERE p.user_id=? AND p.deleted=0 ${own || req.isAdmin ? '' : 'AND p.hidden=0'} ORDER BY p.id DESC LIMIT ? OFFSET ?`).all(u.id, 31, pg * 30);
+    const rows = q(`SELECT p.id FROM posts p WHERE p.user_id=? AND p.deleted=0 AND p.board='' ${own || req.isAdmin ? '' : 'AND p.hidden=0'} ORDER BY p.id DESC LIMIT ? OFFSET ?`).all(u.id, 31, pg * 30);
     res.locals.navFrom = 'u:' + u.id;   // v35.4 윗글·아랫글: 이 회원 글 순서
     const list = cards(rows.slice(0, 30).map((x) => x.id), req.user);
     const more = rows.length > 30;
@@ -1439,12 +1469,16 @@ self.addEventListener('fetch',e=>{
         (m[1] === 'f' ? full : thumb)[m[2]] = f;
       }
       const idx = Object.keys(full).map(Number).sort((a, b) => a - b).slice(0, 10);
+      const board = BOARD_NAME[req.body.board] ? req.body.board : '';
+      const btitle = String(req.body.title || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (board && btitle.length < 2) { dropFiles(files); return fail(res, 400, '제목을 2자 이상 입력해 주세요.'); }
+      if (board && !body && !idx.length) { dropFiles(files); return fail(res, 400, '내용을 입력해 주세요.'); }
       if (!idx.length && !body) { dropFiles(files); return fail(res, 400, '사진 또는 내용을 입력해 주세요.'); }
       // v35.2 (2026-12-07 사장님: 「하루 업로드와 댓글 개수 제한 없애줘」 → ① 클럽 한도) 30 → 300: 사실상 없음, 기계적 도배만 막음
       if (limited('post:' + req.user.id, 300, DAY)) { dropFiles(files); return fail(res, 429, '짧은 시간에 너무 많은 게시물이 등록되었습니다. 내일 다시 시도해 주세요.'); }
       const result = tx(db, () => {
-        const plant = pickPlant(req, req.body);
-        const info = q('INSERT INTO posts(user_id,plant_id,body,created_at) VALUES(?,?,?,?)').run(req.user.id, plant ? plant.id : null, body, now());
+        const plant = board ? null : pickPlant(req, req.body);
+        const info = q('INSERT INTO posts(user_id,plant_id,body,created_at,board,title) VALUES(?,?,?,?,?,?)').run(req.user.id, plant ? plant.id : null, body, now(), board, board ? btitle : '');
         const pid = Number(info.lastInsertRowid);
         idx.forEach((i, ord) => {
           const f = full[i]; const t = thumb[i] || f;
@@ -1453,13 +1487,13 @@ self.addEventListener('fetch',e=>{
         });
         const used = new Set(idx.flatMap((i) => [full[i].filename, (thumb[i] || full[i]).filename]));
         dropFiles(files.filter((f) => !used.has(f.filename)));
-        const tags = setPostTags(pid, body, plant);
-        applyPickedSpecies(pid, req.body);
+        const tags = board ? [] : setPostTags(pid, body, plant);   // 게시판 글은 품종 태그·종을 쓰지 않음
+        if (!board) applyPickedSpecies(pid, req.body);
         const sp = q('SELECT species FROM posts WHERE id=?').get(pid).species;
         return { id: pid, tags, plant: plant ? plant.id : null, species: sp, speciesName: speciesName(sp) };
       });
       res.json({ ok: true, ...result, url: `${req.B}/p/${result.id}` });
-      if (idx.length) {
+      if (idx.length && !board) {
         const author = req.user.id, pid = result.id;
         setImmediate(() => {
           try {
@@ -1480,6 +1514,18 @@ self.addEventListener('fetch',e=>{
     await arkData(2500);
     try {
       const body = String(req.body.body || '').trim().slice(0, 2000);
+      if (p.board) {   // v35.8 게시판 글 수정: 제목·말머리·내용
+        const bt = String(req.body.title || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+        if (bt.length < 2) return fail(res, 400, '제목을 2자 이상 입력해 주세요.');
+        const nb = BOARD_NAME[req.body.board] ? req.body.board : p.board;
+        q('UPDATE posts SET body=?, title=?, board=?, edited_at=? WHERE id=?').run(body, bt, nb, now(), p.id);
+        if (req.body.order) {
+          const ids = String(req.body.order).split(',').map((x) => parseInt(x, 10)).filter((x) => x > 0);
+          const have = q('SELECT id FROM photos WHERE post_id=? ORDER BY ord').all(p.id).map((x) => x.id);
+          if (ids.length === have.length && new Set(ids).size === ids.length && ids.every((x) => have.includes(x))) ids.forEach((id, i) => q('UPDATE photos SET ord=? WHERE id=? AND post_id=?').run(i, id, p.id));
+        }
+        return res.json({ ok: true, url: `${req.B}/p/${p.id}` });
+      }
       tx(db, () => {
         const plant = pickPlant(req, req.body);
         q('UPDATE posts SET body=?, plant_id=?, edited_at=? WHERE id=?').run(body, plant ? plant.id : null, now(), p.id);
@@ -1510,7 +1556,7 @@ self.addEventListener('fetch',e=>{
 
   r.post('/api/posts/:id/like', (req, res) => {
     if (!needUser(req, res)) return;
-    const p = q(`SELECT id, user_id FROM posts p WHERE id=? AND ${VISIBLE}`).get(parseInt(req.params.id, 10));
+    const p = q('SELECT id, user_id FROM posts p WHERE id=? AND p.hidden=0 AND p.deleted=0').get(parseInt(req.params.id, 10));   // v35.8 게시판 글도 (좋아요·댓글)
     if (!p) return fail(res, 404, '게시물이 없습니다.');
     const had = q('SELECT 1 FROM likes WHERE post_id=? AND user_id=?').get(p.id, req.user.id);
     const lk = `like:${p.id}:${req.user.id}`;
@@ -1523,7 +1569,7 @@ self.addEventListener('fetch',e=>{
   r.post('/api/posts/:id/comments', (req, res) => {
     if (!needUser(req, res)) return;
     if (!needTerms(req, res)) return;
-    const p = q(`SELECT id, user_id FROM posts p WHERE id=? AND ${VISIBLE}`).get(parseInt(req.params.id, 10));
+    const p = q('SELECT id, user_id FROM posts p WHERE id=? AND p.hidden=0 AND p.deleted=0').get(parseInt(req.params.id, 10));   // v35.8 게시판 글도 (좋아요·댓글)
     if (!p) return fail(res, 404, '게시물이 없습니다.');
     if (isBlocked(p.user_id, req.user.id)) return fail(res, 403, '이 게시물에는 댓글을 등록할 수 없습니다.');
     const body = String(req.body.body || '').trim().slice(0, 500);
@@ -1817,7 +1863,7 @@ self.addEventListener('fetch',e=>{
     };
     const users = q(`SELECT u.*, (SELECT COUNT(*) FROM posts p WHERE p.user_id=u.id AND p.deleted=0) n FROM users u ORDER BY u.id DESC LIMIT 200`).all();
     const spList = speciesList().map((x) => ({ ...x, n: q('SELECT COUNT(*) n FROM posts WHERE species=? AND deleted=0').get(x.id).n }));
-    const etcN = q('SELECT COUNT(*) n FROM posts WHERE species IS NULL AND deleted=0').get().n;
+    const etcN = q("SELECT COUNT(*) n FROM posts WHERE species IS NULL AND deleted=0 AND board=''").get().n;
     // 🛒 판매 연결: 품종 태그마다 판매중 상품 수 (많은 순 40개)
     const shopRows = shop.enabled ? q("SELECT key, label, shop_off FROM tags WHERE merged_into=''").all()
       .map((tg) => ({ key: tg.key, label: tg.label, off: !!tg.shop_off, n: shop.match(tg.key).n })).filter((x) => x.n > 0)

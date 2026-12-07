@@ -215,7 +215,11 @@ function openDb(dataDir) {
   addCol('tags', 'shop_off', 'INTEGER DEFAULT 0');      // 1 = 이 품종은 판매 연결 안 보임 (운영자)
   // v32 카카오 로그인: 카카오 회원번호 (처음 한 번 휴대폰으로 확인한 뒤 이어 둠)
   addCol('users', 'kakao_id', "TEXT DEFAULT ''");
-  addCol('posts', 'views', 'INTEGER DEFAULT 0');         // 조회수 (글 화면을 연 사람 수, 하루 1번) — 방주 갤러리 대표 사진 고르기
+  addCol('posts', 'views', 'INTEGER DEFAULT 0');
+  // v35.8 게시판 (사장님 2026-12-07: 아래 탭 「인기」 자리에 「💬 게시판」 · 말머리 자유·질문·정보·나눔) — board='' 이면 사진 피드 글
+  addCol('posts', 'board', "TEXT DEFAULT ''");
+  addCol('posts', 'title', "TEXT DEFAULT ''");
+  try { db.exec('CREATE INDEX IF NOT EXISTS ix_posts_board ON posts(board, id)'); } catch (e) {}         // 조회수 (글 화면을 연 사람 수, 하루 1번) — 방주 갤러리 대표 사진 고르기
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_kakao ON users(kakao_id) WHERE kakao_id<>''");
   // v33.6 (2026-12-05): 이용약관 동의 · 회원끼리 차단 · 회원 신고 (구글 플레이 UGC 정책)
   addCol('users', 'terms_at', 'INTEGER DEFAULT 0');      // 이용약관에 동의한 시각 (0 = 아직)

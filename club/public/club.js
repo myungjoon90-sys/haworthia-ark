@@ -602,13 +602,24 @@
       drawTags();
     }
 
+    // v35.8 게시판 말머리
+    var bcat = $('#bcat');
+    if (bcat) bcat.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-c]'); if (!b) return;
+      $$('[data-c]', bcat).forEach(function (x) { x.classList.toggle('on', x === b); });
+      wf.setAttribute('data-board', b.getAttribute('data-c'));
+    });
     wf.addEventListener('submit', function (e) {
       e.preventDefault();
       var body = $('#body').value.trim();
       var editId = wf.getAttribute('data-edit');
       var err = $('#werr'); err.style.display = 'none';
+      var bd = wf.getAttribute('data-board') || '', bt = $('#btitle') ? $('#btitle').value.trim() : '';
+      if (bd && bt.length < 2) { err.textContent = L('제목을 2자 이상 입력해 주세요.'); err.style.display = 'block'; return; }
+      if (bd && !body && !shots.length) { err.textContent = L('내용을 입력해 주세요.'); err.style.display = 'block'; return; }
       var fd = new FormData();
       fd.append('body', body);
+      if (bd) { fd.append('board', bd); fd.append('title', bt); }
       fd.append('species', spChoice || ''); fd.append('species_pick', spManual ? 'user' : 'auto');
       if (plantId === 'new') {
         var nm = $('#newplantname').value.trim();
@@ -618,6 +629,7 @@
       var btn = $('#wsubmit'); btn.disabled = true;
       if (editId) {
         var o = { body: body, species: spChoice || '', species_pick: spManual ? 'user' : 'auto' };
+        if (bd) { o.board = bd; o.title = bt; }
         if (eth) o.order = $$('[data-ph]', eth).map(function (x) { return x.getAttribute('data-ph'); }).join(',');
         if (plantId === 'new') o.new_plant = $('#newplantname').value.trim(); else if (plantId) o.plant_id = plantId;
         btn.textContent = L('저장하는 중…');

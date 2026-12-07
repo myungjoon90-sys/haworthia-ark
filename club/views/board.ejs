@@ -1,0 +1,15 @@
+<%- include('_head') %>
+<%# v35.8 (2026-12-07 사장님: 「자유게시판 카테고리를 만들고 싶어」 · 시안 B 아래 탭 · 말머리 자유·질문·정보·나눔) %>
+<div class="sec" style="margin-top:6px"><h2>💬 <%= t('게시판') %></h2><a class="r" href="<%= B %>/write?board=<%= cat || 'free' %>">＋ <%= t('글쓰기') %></a></div>
+<div class="bchips">
+  <a class="<%= !cat ? 'on' : '' %>" href="<%= B %>/board"><%= t('전체') %></a>
+  <% boards.forEach(function (b) { %><a class="<%= cat === b[0] ? 'on' : '' %>" href="<%= B %>/board?c=<%= b[0] %>"><%= t(b[1]) %></a><% }); %>
+</div>
+<% if (!list.length) { %>
+  <div class="empty-st"><i>💬</i><%= t('아직 게시물이 없습니다.') %><br><%= t('궁금한 것, 나누고 싶은 이야기를 자유롭게 남겨 주세요.') %>
+    <div style="margin-top:16px"><a class="btn gold s" href="<%= B %>/write?board=<%= cat || 'free' %>">＋ <%= t('글쓰기') %></a></div></div>
+<% } else { %>
+<div class="blist" id="blist"><%- include('_brows', { list: list, more: false, next: next }) %></div>
+<% if (more) { %><button class="btn line moreb" data-more="<%= next %>" data-target="blist"><%= t('더 보기') %></button><% } %>
+<% } %>
+<%- include('_foot', { tab: 'board' }) %>
