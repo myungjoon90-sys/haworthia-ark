@@ -49,6 +49,12 @@
     .buymsg.good { color:#9BE0AE; background:rgba(123,201,143,0.12); border:1px solid rgba(123,201,143,0.5); border-radius:8px; padding:9px 11px; }
     .buymsg.mid { color:#F1E2B5; background:rgba(255,255,255,0.05); border:1px solid rgba(210,172,85,0.35); border-radius:8px; padding:9px 11px; }
     .buymsg.bad { color:#ffc9b0; }
+    .cohort { text-align:center; margin-bottom:16px; padding:14px 12px; border:1px solid rgba(216,178,92,0.6); border-radius:14px; background:rgba(216,178,92,0.07); }
+    .cohort-t { font-size:15px; color:#F3E8CC; letter-spacing:1px; }
+    .cohort-t b { color:#EAD088; }
+    .cohort-s { font-size:12.5px; color:#E8D9A0; margin-top:6px; line-height:1.6; }
+    .cohort-s b, .cohort-n b { color:#fff; }
+    .cohort-n { font-size:12px; color:#EAD088; margin-top:6px; letter-spacing:1px; }
 </style>
 </head>
 <body>
@@ -85,10 +91,11 @@
         지금 신청하시면 <b>대기 명단</b>에 등록되며, 자리가 나는 대로 등록 순서에 따라 다음 기수 심사에 모십니다.
       </div>
       <% } else { %>
-      <div style="text-align:center; margin-bottom:16px;">
-        <span style="display:inline-block; font-size:11px; letter-spacing:2px; color:#EAD088; border:1px solid rgba(216,178,92,0.55); border-radius:14px; padding:6px 16px;">
-          <%= seat.cohortLabel %> 기수 · 잔여 <%= seat.seatsLeft %>석 <span style="opacity:0.6;">/ 방주 정원 <%= seat.totalCap %>석</span>
-        </span>
+      <%# v34.2 (2026-12-07 사장님): 1기(2027 상반기)만 15명 · 그 뒤 반기마다 10명 · 승인 순 선착순 %>
+      <div class="cohort">
+        <div class="cohort-t">⚓ 방주 멤버십 <b><%= seat.cohortLabel %></b> 모집</div>
+        <div class="cohort-s"><% if (seat.cohortN === 1) { %>1기만 <b><%= seat.cohortCap %>명</b> 모집합니다 (2기부터는 반기마다 10명)<% } else { %>이번 기수 정원 <b><%= seat.cohortCap %>명</b><% } %> · 승인 순 선착순</div>
+        <div class="cohort-n">남은 자리 <b><%= seat.seatsLeft %></b>석 <span style="opacity:0.6;">/ 방주 정원 <%= seat.totalCap %>석</span></div>
       </div>
       <% } %>
     <% } %>
@@ -112,7 +119,7 @@
         <% if (c.id === '구매1천' && buyCheckOn) { %>
         <%# v33.7: 누적 구매를 아임웹 결제 기록으로 확인 — 문자 인증 뒤 「이상 / 확인 안 됨」만 (금액은 보여 주지 않음) %>
         <div class="buybox" id="buyBox">
-          <button type="button" class="buygo" id="buyOpen">🛒 내 누적 구매, 아임웹 결제 기록으로 확인하기</button>
+          <button type="button" class="buygo" id="buyOpen">🛒 내 누적 구매 확인하기 (<%= buySources %> 기록)</button>
           <div id="buySteps" style="display:none">
             <div class="crit-note" style="margin:0 0 8px;">위에 적으신 휴대폰 번호로 인증번호를 보내 드립니다. 금액은 표시하지 않고 <b>1,500만원 이상인지만</b> 알려 드립니다.</div>
             <div class="buyrow"><span id="buyPhone" class="buyph"></span><button type="button" class="buybtn" id="buySend">인증번호 받기</button></div>
@@ -182,7 +189,7 @@
       verB.addEventListener('click', function () {
         var c = String(codeIn.value || '').replace(/[^0-9]/g, '');
         if (c.length !== 6) { say('인증번호 6자리를 입력해 주세요.', 'bad'); return; }
-        verB.disabled = true; say('⏳ 아임웹 결제 기록을 확인하는 중입니다… (최대 20초)');
+        verB.disabled = true; say('⏳ 구매 기록을 확인하는 중입니다… (최대 20초)');
         post('/api/join/buy/verify', { phone: digits(), code: c }).then(function (r) {
           verB.disabled = false;
           if (!r.ok) { say(r.error || '확인하지 못했습니다.', 'bad'); return; }
@@ -191,7 +198,7 @@
             if (crit && !crit.checked) { crit.checked = true; crit.dispatchEvent(new Event('change')); }
             say('✓ <b>누적 결제 1,500만원 이상</b>이 확인되었습니다. 이 요건에 체크해 두었습니다.', 'good');
           } else {
-            say('아임웹 결제 기록으로는 1,500만원 이상이 확인되지 않았습니다.<br/><small>라이브 방송·계좌이체 등 다른 경로로 구매하셨다면 그대로 체크하고 신청해 주세요. 관리자가 확인합니다.</small>', 'mid');
+            say('<%= buySources %> 결제 기록으로는 1,500만원 이상이 확인되지 않았습니다.<br/><small>계좌이체·다른 번호 등 다른 경로로 구매하셨다면 그대로 체크하고 신청해 주세요. 관리자가 확인합니다.</small>', 'mid');
           }
         }).catch(function () { verB.disabled = false; say('인터넷 연결을 확인해 주세요.', 'bad'); });
       });

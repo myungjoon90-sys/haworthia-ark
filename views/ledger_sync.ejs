@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>장부 맞추기 | ARK PROJECT</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&display=swap" rel="stylesheet" />
+  <style>
+    /* v34.1 (2026-12-07): 장부 맞추기 — 엑셀 내용으로 장부 탭 A~J · 탭 이름을 한 번 맞춤 */
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:'Malgun Gothic','맑은 고딕','Apple SD Gothic Neo',sans-serif; background:linear-gradient(160deg,#1A3620,#0E1F12); color:#FBF8F0; min-height:100vh; padding:26px 14px 60px; }
+    .wrap { max-width:1100px; margin:0 auto; }
+    h1 { font-size:19px; margin-bottom:8px; }
+    .desc { font-size:13px; color:#E8D9A0; line-height:1.8; margin-bottom:14px; }
+    .desc b { color:#fff; }
+    .box { background:rgba(0,0,0,.25); border:1px solid rgba(212,175,55,.3); border-radius:12px; padding:16px; margin-bottom:14px; }
+    .btn { color:#10220f; background:linear-gradient(180deg,#E6C75A,#D4AF37); border:none; border-radius:9px; padding:11px 18px; font-size:14px; font-weight:800; cursor:pointer; font-family:inherit; }
+    .btn.line { background:none; color:#E8D9A0; border:1px solid rgba(212,175,55,.5); text-decoration:none; display:inline-block; }
+    input[type=file] { color:#E8D9A0; margin:6px 10px 6px 0; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { border-bottom:1px solid rgba(212,175,55,.18); padding:9px 8px; text-align:left; vertical-align:top; }
+    th { color:#E8D9A0; font-weight:700; background:rgba(0,0,0,.2); }
+    .chg { color:#F4DE9A; font-weight:700; }
+    .same { color:#9db39f; }
+    .warn { color:#ffc9b0; }
+    .ok { color:#9BE0AE; font-weight:700; }
+    .err { background:rgba(180,50,50,.2); border:1px solid rgba(220,100,100,.5); color:#ffd9d9; border-radius:10px; padding:12px 14px; margin-bottom:14px; font-size:13px; }
+    .done { background:rgba(123,201,143,.12); border:1px solid rgba(123,201,143,.55); border-radius:10px; padding:14px; margin-bottom:14px; font-size:14px; line-height:1.8; }
+    small { color:#bdb38f; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <%- include('partials/nav', { active: 'ledger-sync', grades: grades }) %>
+    <h1>📥 장부 맞추기 (엑셀 → 방주 구글 시트)</h1>
+    <div class="desc">
+      PC 엑셀 장부 내용으로 방주 구글 시트의 <b>장부 탭</b>(녹박·적박·골드·로얄 등)을 한 번 맞춥니다.<br/>
+      바뀌는 칸은 각 탭의 <b>A~J 열</b>과 <b>탭 이름</b>뿐입니다. 손님 제출 기록(K~N 열)과 방주 전용 탭(Plants·방주리스트·가입신청 등)은 그대로 둡니다.<br/>
+      적용 전에 지금 내용을 서버에 백업해 둡니다. 앞으로는 장부를 <b>구글 시트에서만</b> 고쳐 주세요.
+    </div>
+
+    <% if (error) { %><div class="err">⚠️ <%= error %></div><% } %>
+
+    <% if (result) { %>
+      <div class="done">✅ 장부 탭 <b><%= result.done %>개</b>를 맞췄습니다.<br/>
+        <small>바꾸기 전 내용 백업: <%= result.backup || '바뀐 것 없음' %> (서버 /data/backups · 백업 창고에도 복사됨)</small><br/>
+        <a class="btn line" href="/admin/sheet/<%= encodeURIComponent((grades || [])[3] || '로얄') %>" style="margin-top:10px">📗 장부에서 확인하기</a>
+      </div>
+    <% } %>
+
+    <% if (!items || result) { %>
+    <form class="box" method="post" action="/admin/ledger-sync/preview" enctype="multipart/form-data">
+      <div style="font-size:13.5px;margin-bottom:6px;color:#E8D9A0">① 받은 <b>장부 맞추기 파일(.json)</b>을 고르고 「미리 보기」를 누르세요. 아직 시트는 바뀌지 않습니다.</div>
+      <input type="file" name="file" accept=".json,application/json" required />
+      <button class="btn" type="submit">미리 보기</button>
+    </form>
+    <% } %>
+
+    <% if (items && !result) { %>
+    <div class="box">
+      <div style="font-size:13.5px;margin-bottom:10px;color:#E8D9A0">② 아래처럼 바뀝니다. 맞으면 「적용하기」를 누르세요.</div>
+      <table>
+        <tr><th>엑셀 탭</th><th>방주 시트 탭</th><th>탭 이름</th><th>줄 수 (지금 → 엑셀)</th><th>바뀌는 줄</th></tr>
+        <% items.forEach(function (x) { %>
+        <tr>
+          <td><%= x.name %></td>
+          <td><%= x.target || '—' %></td>
+          <td><% if (x.skip) { %><span class="warn"><%= x.skip %></span><% } else if (x.rename) { %><span class="chg">→ <%= x.rename %></span><% } else { %><span class="same">그대로</span><% } %></td>
+          <td><%= x.skip ? '' : (x.curRows + ' → ' + x.newRows) %></td>
+          <td><% if (x.skip) { %><% } else if (x.same) { %><span class="same">바뀐 것 없음</span><% } else { %>
+            <span class="chg"><% var p = []; if (x.added) p.push('새 줄 ' + x.added); if (x.changed) p.push('고친 줄 ' + x.changed); if (x.cleared) p.push('지워지는 줄 ' + x.cleared); %><%= p.join(' · ') || '이름만' %></span>
+            <% if (x.examples && x.examples.length) { %><br/><small><%= x.examples.join(', ') %>번째 줄 등</small><% } %>
+            <% if (x.cleared) { %><br/><span class="warn">⚠️ 엑셀에 없는 줄 <%= x.cleared %>개는 A~J 가 비게 됩니다</span><% } %>
+          <% } %></td>
+        </tr>
+        <% }); %>
+      </table>
+      <% var n = items.filter(function (x) { return !x.skip && !x.same; }).length; %>
+      <form method="post" action="/admin/ledger-sync/apply" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap" onsubmit="return confirm('장부 탭 <%= n %>개를 엑셀 내용으로 맞춥니다. 지금 내용은 서버에 백업됩니다. 진행할까요?')">
+        <input type="hidden" name="token" value="<%= token %>" />
+        <% if (n) { %><button class="btn" type="submit">적용하기 (탭 <%= n %>개)</button><% } else { %><span class="same">바꿀 것이 없습니다.</span><% } %>
+        <a class="btn line" href="/admin/ledger-sync">취소</a>
+      </form>
+    </div>
+    <% } %>
+  </div>
+</body>
+</html>

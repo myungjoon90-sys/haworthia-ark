@@ -54,7 +54,7 @@
 <body>
   <div class="wrap">
     <div class="hero">
-      <div class="crest">&#10086;</div>
+      <%- include('partials/crest') %>
       <div class="brand">Ark Project</div>
       <div class="by">By Jiyang</div>
       <div class="tagline">"증식의 시대에, 보존을 택했습니다."</div>
@@ -138,9 +138,11 @@
 
     <div class="cta">
       <a class="primary" href="/royal">가지고 있는 로얄넘버 등록하러 가기</a>
-      <a class="secondary" href="/join">방주 멤버십 가입 신청</a>
+      <%# v34.2: 1기(2027 상반기) 15명 모집 공고 · 명부는 2027-01-01 부터 %>
+      <% var kst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); %>
+      <a class="secondary" href="/join"><%= kst < '2027-07-01' ? '방주 멤버십 1기 모집 (15명 · 선착순) — 가입 신청' : '방주 멤버십 가입 신청' %></a>
       <a class="secondary" href="/list">방주 갤러리 — 등재 품종</a>
-      <a class="secondary" href="/members">방주 회원 명부</a>
+      <a class="secondary" href="/members"><%= kst < '2027-01-01' ? '방주 회원 명부 (2027년 1월 공개)' : '방주 회원 명부' %></a>
     </div>
 
     <div class="foot">

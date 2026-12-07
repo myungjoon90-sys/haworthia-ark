@@ -32,13 +32,21 @@
 </head>
 <body>
   <div class="wrap">
-    <div class="crest">&#10086;</div>
+    <%- include('partials/crest') %>
     <div class="brand">Members Only</div>
     <h1>회원 명부 입장</h1>
     <div class="lead">"명부는 방주에 오른 분들께만 열립니다."</div>
 
     <% if (error) { %><div class="err">⚠️ <%= error %></div><% } %>
 
+    <% if (typeof closed !== 'undefined' && closed) { %>
+    <%# v34.2: 회원 명부는 2027년 1월 1일부터 %>
+    <div class="panel" style="text-align:center; line-height:1.9;">
+      <div style="font-size:30px; margin-bottom:6px;">🗝</div>
+      <div style="font-size:16px; color:#fff; font-weight:600;">회원 명부는 <%= closed %>부터 열립니다.</div>
+      <div style="font-size:13px; color:#E9D6A0; margin-top:8px;">방주 멤버십 1기(2027 상반기) 회원과 함께 공개됩니다.</div>
+    </div>
+    <% } else { %>
     <form class="panel" method="post" action="/members/enter">
       <label>가입하신 휴대폰 번호</label>
       <input type="tel" name="phone" placeholder="예: 01012345678" autocomplete="tel" />
@@ -46,11 +54,14 @@
       <input type="password" name="code" placeholder="예: 5678 (가입 번호의 마지막 4자리)" />
       <button type="submit">명부 열람하기</button>
     </form>
+    <% } %>
 
+    <% if (!(typeof closed !== 'undefined' && closed)) { %>
     <div class="hint">
       가입하신 휴대폰 번호와 그 번호의 뒤 4자리로 입장하실 수 있습니다.<br/>
       입장이 안 되면 지양하월시아로 문의해 주세요.
     </div>
+    <% } %>
     <div class="backlink"><a href="/about">← 방주 프로젝트 소개</a> &nbsp;·&nbsp; <a href="/join">멤버십 가입 신청 →</a></div>
   </div>
 </body>

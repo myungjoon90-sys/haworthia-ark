@@ -295,6 +295,41 @@ app.post('/admin/gallery/photo', requireLogin, upload.single('photo'), async (re
     res.redirect('/admin/gallery?err=' + encodeURIComponent(korErr(err)));
   }
 });
+// v34.1 (2026-12-07 사장님 A안): 장부 맞추기 — 엑셀(을 바꾼 .json)로 장부 탭 A~J 와 탭 이름을 한 번 맞춤. K열부터·방주 전용 탭은 그대로
+const ledgerSync = require('./lib/ledger_sync');
+const ledgerUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 30 * 1024 * 1024 } });
+const ledgerPlans = new Map();   // 표 → { items, at }
+const ledgerSheet = { tabsMeta: (...a) => sheets.ledgerTabsMeta(...a), readTab: (...a) => sheets.ledgerReadTab(...a), writeAJ: (...a) => sheets.ledgerWriteAJ(...a), renameTab: (...a) => sheets.ledgerRenameTab(...a) };
+app.get('/admin/ledger-sync', requireLogin, (req, res) => {
+  res.render('ledger_sync', { grades: Object.keys(sheets.GRADE_TABS), items: null, token: '', result: null, error: null });
+});
+app.post('/admin/ledger-sync/preview', requireLogin, ledgerUpload.single('file'), async (req, res) => {
+  try {
+    if (!req.file) throw new Error('장부 맞추기 파일(.json)을 골라 주세요.');
+    const items = await ledgerSync.plan(ledgerSync.readFile(req.file.buffer), ledgerSheet);
+    const token = crypto.randomBytes(9).toString('hex');
+    for (const [k, v] of ledgerPlans) if (Date.now() - v.at > 30 * 60 * 1000) ledgerPlans.delete(k);
+    ledgerPlans.set(token, { items, at: Date.now() });
+    res.render('ledger_sync', { grades: Object.keys(sheets.GRADE_TABS), items, token, result: null, error: null });
+  } catch (err) {
+    console.error('[장부 맞추기]', err.message);
+    res.render('ledger_sync', { grades: Object.keys(sheets.GRADE_TABS), items: null, token: '', result: null, error: korErr(err) });
+  }
+});
+app.post('/admin/ledger-sync/apply', requireLogin, async (req, res) => {
+  try {
+    const p = ledgerPlans.get(String(req.body.token || ''));
+    if (!p) throw new Error('미리보기가 만료되었습니다. 파일을 다시 올려 주세요.');
+    ledgerPlans.delete(String(req.body.token));
+    const r = await ledgerSync.apply(p.items, ledgerSheet, path.join(DATA_DIR, 'backups'));
+    console.log('[장부 맞추기] 적용', r);
+    res.render('ledger_sync', { grades: Object.keys(sheets.GRADE_TABS), items: p.items, token: '', result: r, error: null });
+  } catch (err) {
+    console.error('[장부 맞추기]', err.message);
+    res.render('ledger_sync', { grades: Object.keys(sheets.GRADE_TABS), items: null, token: '', result: null, error: korErr(err) });
+  }
+});
+
 // v33.9 (2026-12-07 사장님 A안): 갤러리 동영상 = 유튜브 링크만 (방주리스트 J열). 빈 값이면 영상 빼기
 app.post('/admin/gallery/video', requireLogin, async (req, res) => {
   try {
@@ -707,6 +742,7 @@ const buyCheck = require('./lib/buy_check').makeBuyCheck({
   sign: (str) => crypto.createHmac('sha256', process.env.SESSION_SECRET || 'jiyang-ark-secret').update('buy:' + str).digest('hex').slice(0, 16),
 });
 app.locals.buyCheckOn = buyCheck.enabled;
+app.locals.buySources = buyCheck.sources || '쇼핑몰(아임웹)';
 const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
 app.post('/api/join/buy/code', async (req, res) => {
   try { await buyCheck.sendCode(req.body.phone, clientIp(req)); res.json({ ok: true }); }
@@ -718,8 +754,8 @@ app.post('/api/join/buy/verify', async (req, res) => {
     res.json({ ok: true, met: r.met, token: r.token });
   } catch (e) {
     console.warn('[구매 확인]', e.message);
-    const busy = /아임웹/.test(e.message);
-    res.status(busy ? 502 : 400).json({ ok: false, error: busy ? '아임웹 기록을 지금 읽지 못했습니다. 요건에 체크만 하시면 관리자가 확인합니다.' : korErr(e) });
+    const busy = /아임웹|팔림/.test(e.message);
+    res.status(busy ? 502 : 400).json({ ok: false, error: busy ? '구매 기록을 지금 읽지 못했습니다. 요건에 체크만 하시면 관리자가 확인합니다.' : korErr(e) });
   }
 });
 
@@ -771,7 +807,13 @@ app.get('/list', async (req, res) => {
 });
 
 // 공개 회원 명부 (성함록) — 회원 전용: 휴대폰 번호 + 입장 암호 확인 후 열람
+// v34.2 (2026-12-07 사장님): 회원 명부는 2027년 1월 1일부터 열람 (그 전에는 안내만)
+const ROSTER_OPEN = process.env.MEMBER_ROSTER_OPEN || '2027-01-01';
+const rosterOpen = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10) >= ROSTER_OPEN;
+const rosterOpenText = () => { const [y, m, d] = ROSTER_OPEN.split('-').map(Number); return `${y}년 ${m}월 ${d}일`; };
+app.locals.rosterOpen = rosterOpen;
 app.get('/members', async (req, res) => {
+  if (!rosterOpen()) return res.render('members_gate', { error: null, closed: rosterOpenText() });
   if (!(req.session && req.session.memberNo)) {
     return res.render('members_gate', { error: null });
   }
@@ -935,7 +977,8 @@ app.post('/join', async (req, res) => {
 
     // '구매1천' 요건: 가입 화면에서 문자 인증 + 아임웹 확인을 했으면 그 결과를 적는다 (금액은 적지 않음)
     if (form.criteria.includes('구매1천')) {
-      const note = !buyT ? '아임웹 자동 확인 안 함' : buyT.met ? '아임웹 누적 결제 1,500만원 이상 확인 ✓ (문자 인증)' : '아임웹 기록으로는 1,500만원 미만 — 다른 구매 기록 확인 필요';
+      const src = buyCheck.sources || '아임웹';
+      const note = !buyT ? '구매 기록 자동 확인 안 함' : buyT.met ? `누적 구매 1,500만원 이상 확인 ✓ (문자 인증 · ${src})` : `${src} 기록으로는 1,500만원 미만 — 다른 구매 기록 확인 필요`;
       자동확인 = (자동확인 ? 자동확인 + ' / ' : '') + note;
     }
 
@@ -1196,7 +1239,7 @@ async function processWelcomes() {
           `50석의 방주에 오르신 것을 진심으로 환영합니다.\n\n` +
           `회원번호 ${m.회원번호}` +
           (cardUrl ? `\n\n▼ 멤버십 카드 확인\n${cardUrl}` : '') +
-          (BASE_URL ? `\n\n▼ 회원 명부 (회원 전용)\n${BASE_URL}/members\n입장: 가입하신 휴대폰 번호 + 번호 뒤 4자리` : '') +
+          (BASE_URL ? `\n\n▼ 회원 명부 (회원 전용${rosterOpen() ? '' : ` · ${rosterOpenText()}부터 열람`})\n${BASE_URL}/members\n입장: 가입하신 휴대폰 번호 + 번호 뒤 4자리` : '') +
           `\n\n블랙 라인 분양과 회원 소식을 가장 먼저 안내드리겠습니다.\n지양하월시아 드림`;
         await messaging.sendText({ to: m.연락처, subject: '방주 멤버십 승인', text });
         const now = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
