@@ -742,7 +742,7 @@ const buyCheck = require('./lib/buy_check').makeBuyCheck({
   sign: (str) => crypto.createHmac('sha256', process.env.SESSION_SECRET || 'jiyang-ark-secret').update('buy:' + str).digest('hex').slice(0, 16),
 });
 app.locals.buyCheckOn = buyCheck.enabled;
-app.locals.buySources = buyCheck.sources || '쇼핑몰(아임웹)';
+app.locals.buySources = buyCheck.sources || '쇼핑몰';
 const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
 app.post('/api/join/buy/code', async (req, res) => {
   try { await buyCheck.sendCode(req.body.phone, clientIp(req)); res.json({ ok: true }); }
@@ -977,7 +977,7 @@ app.post('/join', async (req, res) => {
 
     // '구매1천' 요건: 가입 화면에서 문자 인증 + 아임웹 확인을 했으면 그 결과를 적는다 (금액은 적지 않음)
     if (form.criteria.includes('구매1천')) {
-      const src = buyCheck.sources || '아임웹';
+      const src = buyCheck.sourcesAdmin || buyCheck.sources || '아임웹';   // 관리자 메모는 어디 기록인지 보이게
       const note = !buyT ? '구매 기록 자동 확인 안 함' : buyT.met ? `누적 구매 1,500만원 이상 확인 ✓ (문자 인증 · ${src})` : `${src} 기록으로는 1,500만원 미만 — 다른 구매 기록 확인 필요`;
       자동확인 = (자동확인 ? 자동확인 + ' / ' : '') + note;
     }

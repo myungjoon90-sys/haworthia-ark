@@ -91,10 +91,10 @@
         지금 신청하시면 <b>대기 명단</b>에 등록되며, 자리가 나는 대로 등록 순서에 따라 다음 기수 심사에 모십니다.
       </div>
       <% } else { %>
-      <%# v34.2 (2026-12-07 사장님): 1기(2027 상반기)만 15명 · 그 뒤 반기마다 10명 · 승인 순 선착순 %>
+      <%# v34.2 (2026-12-07 사장님): 1기(2027 상반기)만 15명 · 그 뒤 반기마다 7명 (v34.5) · 승인 순 선착순 %>
       <div class="cohort">
         <div class="cohort-t">⚓ 방주 멤버십 <b><%= seat.cohortLabel %></b> 모집</div>
-        <div class="cohort-s"><% if (seat.cohortN === 1) { %>1기만 <b><%= seat.cohortCap %>명</b> 모집합니다 (2기부터는 반기마다 10명)<% } else { %>이번 기수 정원 <b><%= seat.cohortCap %>명</b><% } %> · 승인 순 선착순</div>
+        <div class="cohort-s"><% if (seat.cohortN === 1) { %>1기만 <b><%= seat.cohortCap %>명</b> 모집합니다 (2기부터는 반기마다 <%= seat.restCap || 7 %>명)<% } else { %>이번 기수 정원 <b><%= seat.cohortCap %>명</b><% } %> · 승인 순 선착순</div>
         <div class="cohort-n">남은 자리 <b><%= seat.seatsLeft %></b>석 <span style="opacity:0.6;">/ 방주 정원 <%= seat.totalCap %>석</span></div>
       </div>
       <% } %>
