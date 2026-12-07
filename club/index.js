@@ -58,6 +58,15 @@ function mountClub(app, deps) {
   const db = openDb(DATA_DIR);
   const _st = new Map();
   const q = (sql) => { let s = _st.get(sql); if (!s) { s = db.prepare(sql); _st.set(sql, s); } return s; };
+  // v35.6 (2026-12-07 「해커가 뚫었대」): 운영자 비밀번호를 바꾸면 켜 둔 운영자 로그인을 모두 풀어 버림 (비밀번호 표식만 저장, 비밀번호는 저장 안 함)
+  try {
+    const tag = crypto.createHash('sha256').update('club-admin:' + ADMIN_PASSWORD).digest('hex').slice(0, 16);
+    const was = (q("SELECT v FROM kv WHERE k='admin_pw_tag'").get() || {}).v;
+    if (was !== tag) {
+      if (was) { const n = q('UPDATE sessions SET admin=0 WHERE admin=1').run().changes; console.log('[club] 운영자 비밀번호가 바뀌어 운영자 로그인 ' + n + '개를 풀었습니다.'); }
+      q("INSERT OR REPLACE INTO kv(k,v) VALUES('admin_pw_tag',?)").run(tag);
+    }
+  } catch (e) { console.warn('[club] 운영자 로그인 정리 실패:', e.message); }
   const now = () => Date.now();
   // 알림·폰 알림 (notify.js) · 「지양에서 판매 중」 (shop.js) — v29
   const notify = makeNotify({ db, q, T, I18N, DEV });
@@ -111,6 +120,20 @@ function mountClub(app, deps) {
 
   r.use(express.json({ limit: '200kb' }));
   r.use(express.urlencoded({ extended: true, limit: '200kb' }));
+  // v35.7 (2026-12-07 보안 점검: 「관리자 페이지가 외부에 노출 · 비밀번호만으로 확인 · ACL 불가 → 버튼 삭제 · 경로 'admin' 변경 · 오로지 URL로만」)
+  //  클럽 운영자 주소 = Railway 변수 CLUB_ADMIN_PATH (없으면 방주와 같은 ADMIN_PATH, 둘 다 없으면 예전 /admin) — 공개 저장소라 실제 주소는 코드에 안 적음
+  //  새 주소로만 열리고, 예전 /admin·/admin/… 은 다른 없는 주소와 똑같은 「페이지가 없습니다」
+  const ADMIN_SEG = '/' + String(process.env.CLUB_ADMIN_PATH || process.env.ADMIN_PATH || 'admin').trim().replace(/^\/+|\/+$/g, '');
+  const ADMIN_HIDDEN = ADMIN_SEG !== '/admin' && /^\/[A-Za-z0-9_-]{4,64}$/.test(ADMIN_SEG);
+  const ADMIN_URL = ADMIN_HIDDEN ? ADMIN_SEG : '/admin';
+  r.use((req, res, next) => {
+    res.locals.ADMIN_URL = ADMIN_URL;
+    if (!ADMIN_HIDDEN) return next();
+    const p = req.path;
+    if (p === ADMIN_SEG || p.startsWith(ADMIN_SEG + '/')) { res.set('X-Robots-Tag', 'noindex, nofollow'); res.set('Referrer-Policy', 'no-referrer'); req.url = '/admin' + req.url.slice(ADMIN_SEG.length); return next(); }
+    if (p === '/admin' || p.startsWith('/admin/')) { req.url = '/__no_such_page__'; return next(); }   // 맨 아래 「페이지가 없습니다」로 (없는 주소와 똑같이)
+    next();
+  });
   r.use('/media', express.static(PHOTO_DIR, { maxAge: '365d', immutable: true, fallthrough: false }));
   r.use('/static', express.static(PUBLIC, { maxAge: '1h' }));
 
@@ -1301,8 +1324,14 @@ self.addEventListener('fetch',e=>{
     if (!needAdmin(req, res)) return;
     const from = String(req.body.from || '').normalize('NFC').trim().replace(/^@/, '');
     const to = String(req.body.to || '').normalize('NFC').trim();
-    const u = from ? q('SELECT * FROM users WHERE nick_key=?').get(from.toLowerCase()) : null;
-    if (!u) return fail(res, 404, '「' + from + '」 닉네임의 회원이 없습니다. 회원 목록의 닉네임을 그대로 입력해 주세요.');
+    let u = from ? q('SELECT * FROM users WHERE nick_key=?').get(from.toLowerCase()) : null;
+    // v35.6 휴대폰 번호로도 찾기 (사장님: 「010-…가 운영자인데 아이디를 JiyangHaworthia 로」)
+    if (!u && /^[0-9+\-\s()]{9,20}$/.test(from)) {
+      const ph = T.normPhone ? T.normPhone(from) : from.replace(/\D/g, '');
+      const digitsOnly = from.replace(/\D/g, '');
+      u = q('SELECT * FROM users WHERE phone=? OR phone=? LIMIT 1').get(ph, digitsOnly) || null;
+    }
+    if (!u) return fail(res, 404, '「' + from + '」 닉네임(또는 휴대폰 번호)의 회원이 없습니다. 회원 목록의 닉네임을 그대로 입력해 주세요.');
     if (to.length < 2 || to.length > 16) return fail(res, 400, '닉네임은 2~16자로 입력해 주세요.');
     if (!/^[\p{L}\p{N}_.]+$/u.test(to)) return fail(res, 400, '닉네임에는 문자·숫자·_ . 만 사용할 수 있습니다. (띄어쓰기 불가)');
     const key = to.toLowerCase();
@@ -1805,9 +1834,10 @@ self.addEventListener('fetch',e=>{
   r.post('/admin/login', (req, res) => {
     if (limited('adm:' + req.ip, 10, 15 * 60 * 1000)) return page(res, 'admin_login', { error: '잠시 뒤에 다시 해 주세요.', title: '운영자' });
     const a = Buffer.from(String(req.body.password || '')); const b = Buffer.from(String(ADMIN_PASSWORD));
-    if (!ADMIN_PASSWORD || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return page(res, 'admin_login', { error: '비밀번호가 올바르지 않습니다.', title: '운영자' });
+    if (!ADMIN_PASSWORD || a.length !== b.length || !crypto.timingSafeEqual(a, b)) { console.warn('[club] 운영자 로그인 실패 ip=' + req.ip); return page(res, 'admin_login', { error: '비밀번호가 올바르지 않습니다.', title: '운영자' }); }
+    console.log('[club] 운영자 로그인 성공 ip=' + req.ip + ' ua=' + String(req.get('user-agent') || '').slice(0, 80));
     newSession(req, res, req.user ? req.user.id : null, true);
-    res.redirect(req.B + '/admin');
+    res.redirect(req.B + ADMIN_URL);
   });
   r.post('/admin/logout', (req, res) => {
     if (req.sess) q('UPDATE sessions SET admin=0 WHERE token=?').run(req.sess.token);

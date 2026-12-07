@@ -42,6 +42,44 @@ const club = mountClub(app, {
 const BASE_URL = (process.env.BASE_URL || '').replace(/\/$/, '');
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'change-me';
 
+// ---- v35.6 (2026-12-07 사장님: 「관리자 버튼 없애고 주소도 바꿔줘. 해커가 벌써 뚫었대」) ----
+//  관리자 주소 = Railway 변수 ADMIN_PATH (저장소가 공개라 실제 주소는 코드·문서에 적지 않음. 없으면 예전처럼 /admin)
+//  ADMIN_PATH 가 있으면: 그 주소로만 관리자 화면이 열리고, 예전 /admin 은 「없는 페이지」(404) — 주소가 있다는 것도 안 알려 줌
+//  화면 안 링크·폼·이동 주소의 /admin 은 보낼 때 새 주소로 바꿔 줌 (관리자 화면 파일은 그대로 둠)
+const crypto_ = require('crypto');
+const ADMIN_PATH = '/' + String(process.env.ADMIN_PATH || 'admin').trim().replace(/^\/+|\/+$/g, '');
+const ADMIN_HIDDEN = ADMIN_PATH !== '/admin' && /^\/[A-Za-z0-9_-]{4,64}$/.test(ADMIN_PATH);
+function adminOut(s) { return ADMIN_HIDDEN ? String(s).replace(/(["'`(=])\/admin(?=[\/"'`?#)&]|$)/g, '$1' + ADMIN_PATH) : s; }
+app.use((req, res, next) => {
+  if (!ADMIN_HIDDEN) return next();
+  const p = req.path;
+  if (p === ADMIN_PATH || p.startsWith(ADMIN_PATH + '/')) {
+    req.url = '/admin' + req.url.slice(ADMIN_PATH.length);
+    // 숨긴 주소가 검색에 잡히거나, 바깥으로 나가는 요청(글꼴 등)에 주소가 실려 나가지 않게
+    res.set('X-Robots-Tag', 'noindex, nofollow'); res.set('Referrer-Policy', 'no-referrer');
+    const redirect = res.redirect.bind(res), render = res.render.bind(res);
+    res.redirect = function (a, b) {   // redirect(url) 또는 redirect(상태, url)
+      if (typeof a === 'number') return redirect(a, adminOut('"' + b).slice(1));
+      return redirect(adminOut('"' + a).slice(1));
+    };
+    res.render = (view, opts, cb) => {
+      if (typeof opts === 'function') { cb = opts; opts = {}; }
+      render(view, opts, (err, html) => (cb ? cb(err, err ? html : adminOut(html)) : err ? next(err) : res.send(adminOut(html))));
+    };
+    return next();
+  }
+  // 예전 /admin 은 없는 주소와 똑같은 답(express 기본 404)을 보냄 → 관리자 화면이 있다는 것도 모르게
+  if (p === '/admin' || p.startsWith('/admin/')) {
+    const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    return res.status(404).set('Content-Security-Policy', "default-src 'none'").set('X-Content-Type-Options', 'nosniff')
+      .type('html').send('<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot ' + esc(req.method) + ' ' + esc(req.originalUrl.split('?')[0]) + '</pre>\n</body>\n</html>\n');
+  }
+  next();
+});
+// 로그인 막기: 같은 곳에서 15분에 10번 틀리면 잠시 막음 · 5번째 틀리면 사장님께 문자 · 성공·실패를 로그에 남김(나중에 확인용)
+const adminFails = new Map();
+function adminPwTag() { return crypto_.createHash('sha256').update('ark-admin:' + ADMIN_PASSWORD).digest('hex').slice(0, 16); }
+
 // ---- 사진 저장 폴더 (Railway 볼륨 /data 가 있으면 거기에, 없으면 로컬 폴더) ----
 const PHOTO_DIR = process.env.PHOTO_DIR || (fs.existsSync('/data') ? '/data/photos' : path.join(__dirname, 'photos_local'));
 try { fs.mkdirSync(PHOTO_DIR, { recursive: true }); } catch (e) { console.warn('사진 폴더 생성 실패:', e.message); }
@@ -195,20 +233,35 @@ app.get('/certificate/:id', async (req, res) => {
 
 // ---- 관리자 로그인 ----
 function requireLogin(req, res, next) {
-  if (req.session && req.session.isAdmin) return next();
+  // v35.6 비밀번호를 바꾸면 예전 로그인은 자동으로 풀림 (세션에 비밀번호 표식을 같이 둠)
+  if (req.session && req.session.isAdmin && req.session.adminTag === adminPwTag()) return next();
   return res.redirect('/admin');
 }
 
 app.get('/admin', (req, res) => {
-  if (req.session && req.session.isAdmin) return res.redirect('/admin/new');
+  if (req.session && req.session.isAdmin && req.session.adminTag === adminPwTag()) return res.redirect('/admin/new');
   res.render('login', { error: null });
 });
 
 app.post('/admin/login', (req, res) => {
-  if (req.body.password === ADMIN_PASSWORD) {
-    req.session.isAdmin = true;
-    return res.redirect('/admin/new');
+  const ip = req.ip || '-';
+  const now = Date.now();
+  const f = adminFails.get(ip);
+  if (f && now - f.t > 15 * 60 * 1000) adminFails.delete(ip);
+  const cur = adminFails.get(ip) || { n: 0, t: now };
+  if (cur.n >= 10) { console.warn('[관리자] 로그인 막힘(15분 10회 초과) ip=' + ip); return res.status(429).render('login', { error: '잠시 뒤에 다시 시도해 주세요.' }); }
+  const a = Buffer.from(String(req.body.password || '')), b = Buffer.from(String(ADMIN_PASSWORD));
+  if (ADMIN_PASSWORD && ADMIN_PASSWORD !== 'change-me' && a.length === b.length && crypto_.timingSafeEqual(a, b)) {
+    adminFails.delete(ip);
+    console.log('[관리자] 방주 로그인 성공 ip=' + ip + ' ua=' + String(req.get('user-agent') || '').slice(0, 80));
+    return req.session.regenerate(() => {
+      req.session.isAdmin = true; req.session.adminTag = adminPwTag();
+      res.redirect('/admin/new');
+    });
   }
+  cur.n++; adminFails.set(ip, cur);
+  console.warn('[관리자] 방주 로그인 실패 ' + cur.n + '회 ip=' + ip);
+  if (cur.n === 5) messaging.sendAdminAlert('[방주] 관리자 로그인이 15분 안에 5번 틀렸습니다.\nIP ' + ip + '\n본인이 아니라면 Railway 에서 ADMIN_PASSWORD 를 바꿔 주세요.').catch(() => {});
   res.render('login', { error: '비밀번호가 올바르지 않습니다.' });
 });
 
