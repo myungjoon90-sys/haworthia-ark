@@ -38,6 +38,8 @@
     .v .st:empty { display:none; }
     .v .st.none { color:#ffc9a0; }
     .v .up { font-size:12px; color:var(--gold-soft); cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+    .v .vid { background:none; border:1px solid rgba(212,175,55,.35); color:var(--gold-soft); border-radius:999px; padding:4px 10px; font-size:11.5px; cursor:pointer; font-family:inherit; align-self:center; }
+    .v .vid.on { background:rgba(212,175,55,.16); border-color:var(--gold); color:#F4DE9A; font-weight:700; }
     .addbox { margin-top:26px; }
     .addbox summary { cursor:pointer; font-size:14.5px; font-weight:700; color:var(--gold-soft); margin-bottom:10px; }
     .btn { display:inline-block; font-size:12.5px; padding:9px 12px; border-radius:9px; background:linear-gradient(180deg,#E6C75A,#D4AF37); color:#10220f; font-weight:700; cursor:pointer; border:0; white-space:nowrap; }
@@ -86,6 +88,8 @@
           <div class="nm"><%= x.품종명 %></div>
           <div class="st <%= x.pending ? 'pend' : x.사진URL ? '' : 'none' %>"><% if (x.pending) { %>⏳ 시트 대기<% } else if (!x.사진URL) { %>사진 없음<% } %></div>
           <label class="up" for="f<%= x.row %>">📷 <%= x.사진URL ? '바꾸기' : '올리기' %></label><input type="file" id="f<%= x.row %>" name="photo" accept="image/*" />
+          <%# v33.9 갤러리 동영상 — 유튜브 링크만 (시트 J열) %>
+          <button type="button" class="vid <%= x.동영상 ? 'on' : '' %>" data-url="<%= x.동영상 || '' %>"><%= x.동영상 ? '🎬 영상 ✓' : '🎬 영상 넣기' %></button>
         </form>
         <% }); %>
       </div>
@@ -140,6 +144,24 @@
         form.setAttribute('data-has', '1'); form.classList.add('hi');
         form.querySelector('label.up').textContent = '📷 바꾸기';
       }).catch(function () { form.classList.remove('busy'); alert('인터넷 연결을 확인해 주세요.'); });
+    });
+  });
+  // v33.9 동영상: 유튜브 「공유 → 링크 복사」 주소를 붙여 넣기 · 비우면 빼기
+  document.querySelectorAll('form.v button.vid').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var form = b.closest('form'), cur = b.getAttribute('data-url') || '';
+      var u = prompt('유튜브 링크를 붙여 넣어 주세요.\n(유튜브 앱 → 공유 → 링크 복사 · 쇼츠도 됩니다 · 비우고 확인하면 영상 빼기)', cur);
+      if (u === null) return;
+      var fd = new URLSearchParams();
+      ['row', 'name', 'maker'].forEach(function (k) { fd.append(k, form.querySelector('input[name=' + k + ']').value); });
+      fd.append('url', u.trim());
+      b.disabled = true;
+      fetch('/admin/gallery/video', { method: 'POST', body: fd, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
+        b.disabled = false;
+        if (!r || !r.ok) { alert((r && r.error) || '넣지 못했습니다.'); return; }
+        b.setAttribute('data-url', r.url || ''); b.textContent = r.url ? '🎬 영상 ✓' : '🎬 영상 넣기'; b.classList.toggle('on', !!r.url);
+        var st = form.querySelector('.st'); st.textContent = (r.url ? '영상 넣음 ✓' : '영상 뺌') + (r.pending ? ' · 갤러리에 보임 (시트 대기)' : ''); if (r.pending) st.classList.add('pend');
+      }).catch(function () { b.disabled = false; alert('인터넷 연결을 확인해 주세요.'); });
     });
   });
   var af = document.getElementById('addform'), ap = document.getElementById('addphoto');

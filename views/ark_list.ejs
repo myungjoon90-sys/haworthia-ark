@@ -26,17 +26,19 @@
     .maker-name { font-family:'Noto Serif KR','Malgun Gothic',serif; font-size:20px; font-weight:600; color:#fff; letter-spacing:2px; }
     .maker-count { font-size:11px; color:var(--gold); letter-spacing:1px; }
 
-    .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:30px; }
+    /* 2026-12-07 사장님: 사진 1열에 1장씩 크게 — 사진은 자르지 않고 원래 비율 그대로 */
+    .grid { display:grid; grid-template-columns:1fr; gap:46px; }
     .card { background:rgba(0,0,0,0.35); border:1px solid var(--line); border-radius:4px; padding:0 14px 22px; overflow:hidden; text-align:center; position:relative; cursor:pointer; transition:transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
     .card:hover { transform:translateY(-4px); border-color:rgba(210,172,85,0.65); box-shadow:0 16px 46px rgba(0,0,0,0.5); }
     .card::before, .card::after { content:''; position:absolute; z-index:2; width:13px; height:13px; border-color:var(--gold); border-style:solid; opacity:0.85; }
     .card::before { top:7px; left:7px; border-width:1px 0 0 1px; }
     .card::after { bottom:7px; right:7px; border-width:0 1px 1px 0; }
     /* 사진: 원형 대신 카드 폭 전체를 채우는 정사각형 (갤러리 사진처럼) — 2026-11-22 */
-    .ph { aspect-ratio:1/1; overflow:hidden; margin:0 -14px; border-bottom:1px solid rgba(210,172,85,0.35); background:#06130a; }
-    .ph img, .ph svg { width:100%; height:100%; object-fit:cover; display:block; }
-    .nm { margin-top:20px; color:#F3E8CC; font-size:18px; letter-spacing:2px; font-weight:700; font-family:'Noto Serif KR','Malgun Gothic',serif; }
-    .en { font-family:'Playfair Display',serif; font-style:italic; color:var(--gold); font-size:12.5px; margin-top:5px; letter-spacing:1px; min-height:14px; }
+    .ph { overflow:hidden; margin:0 -14px; border-bottom:1px solid rgba(210,172,85,0.35); background:#06130a; }
+    .ph img { width:100%; height:auto; display:block; }
+    .ph svg { width:100%; height:auto; aspect-ratio:16/9; display:block; }   /* 사진 없는 품종은 낮게 */
+    .nm { margin-top:22px; color:#F3E8CC; font-size:22px; letter-spacing:2px; font-weight:700; font-family:'Noto Serif KR','Malgun Gothic',serif; }
+    .en { font-family:'Playfair Display',serif; font-style:italic; color:var(--gold); font-size:14px; margin-top:6px; letter-spacing:1px; min-height:14px; }
     .ped { margin-top:11px; color:#cfc5a8; font-size:12px; line-height:1.7; opacity:0.85; min-height:16px; }
     .tier { display:inline-block; margin-top:12px; font-size:8.5px; letter-spacing:3px; border:1px solid rgba(216,178,92,0.55); border-radius:12px; padding:4px 12px; color:#EAD088; }
     .tier.t-black { background:#000; border-color:#D8B25C; color:#EAD088; }
@@ -61,6 +63,12 @@
     .ov-ph img { width:100%; height:auto; display:block; }
     .ov-ph svg { width:100%; height:auto; aspect-ratio:4/3; display:block; }
     .ov-body > div:not(.ov-ph) { margin-top:28px; }
+    /* v33.9 동영상 — 사진 아래 (가로 16:9 · 쇼츠는 세로 9:16) */
+    .ov-body > .ov-vid { margin-top:14px; position:relative; width:100%; aspect-ratio:16/9; background:#000; box-shadow:0 18px 50px rgba(0,0,0,0.6); }
+    .ov-body > .ov-vid.short { aspect-ratio:9/16; max-width:380px; margin-left:auto; margin-right:auto; }
+    .ov-vid iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+    .ph { position:relative; }
+    .vbadge { position:absolute; right:12px; bottom:12px; z-index:3; background:rgba(0,0,0,0.72); border:1px solid var(--gold); color:#F3E8CC; border-radius:999px; padding:5px 13px; font-size:12px; letter-spacing:1px; font-family:'Noto Serif KR','Malgun Gothic',serif; }
     .ov-num { font-family:'Playfair Display',serif; font-size:58px; color:rgba(212,175,110,0.32); line-height:1; }
     .ov-nm { font-family:'Noto Serif KR','Malgun Gothic',serif; font-size:26px; font-weight:600; color:#f1ead9; margin-top:12px; letter-spacing:2px; }
     .ov-en { font-family:'Playfair Display',serif; font-style:italic; color:var(--gold); font-size:13px; margin-top:7px; letter-spacing:1px; }
@@ -81,11 +89,10 @@
     .backlink { text-align:center; margin-top:18px; font-size:12px; }
     .backlink a { color:var(--gold2); }
     @media (max-width:640px) {
-      .grid { grid-template-columns:repeat(2,1fr); gap:14px; }
-      .card { padding:0 10px 16px; }
+      .grid { grid-template-columns:1fr; gap:30px; }
+      .card { padding:0 10px 18px; }
       .ph { margin:0 -10px; }
-      .nm { margin-top:14px; }
-      .nm { font-size:13.5px; }
+      .nm { margin-top:16px; font-size:19px; }
       .ov-body > div:not(.ov-ph) { margin-top:22px; }
       .ov-num { font-size:44px; }
       .ov-nm { font-size:21px; }
@@ -136,16 +143,18 @@
            data-img="<%= v.사진URL %>" data-maker="<%= g.작출자 %>"
            <% if (v.클럽) { %>data-club="<%= v.클럽.tag %>" data-cpost="<%= v.클럽.post %>" data-cn="<%= v.클럽.n %>" data-cnick="<%= v.클럽.nick %>"<% } %>
            data-tier="<%= t ? t.label : '' %>"
+           <% if (v.영상) { %>data-video="<%= v.영상.src %>" data-vshort="<%= v.영상.shorts ? 1 : 0 %>"<% } %>
            <% if (typeof isMember !== 'undefined' && isMember && typeof ownership !== 'undefined' && ownership[v.품종명]) {
                 const ow = ownership[v.품종명]; %>
            data-own="<%= ow.보유.map(function(o){ return o.이름 + (o.가격 ? ' (' + o.가격 + (o.일자 ? ' · ' + o.일자 : '') + ')' : ''); }).join(', ') %>"
            data-queue="<%= ow.대기.map(function(q,qi){ return (q.순번 < 999 ? q.순번 : qi+1) + '. ' + q.이름; }).join('  ·  ') %>"
            <% } %>>
         <div class="ph">
-          <% if (v.사진URL) { %><img src="<%= v.썸네일 || v.사진URL %>" alt="<%= v.품종명 %>" loading="lazy" onerror="phFallback(this)" />
+          <% if (v.사진URL) { %><img src="<%= v.사진URL %>" alt="<%= v.품종명 %>" loading="lazy" onerror="phFallback(this)" />
           <% } else { %>
           <svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#06130a"/><g transform="translate(50 58)"><g fill="#2e6b40"><path d="M0 0 L-10 -40 L10 -40 Z"/><path d="M0 0 L-10 -37 L10 -37 Z" transform="rotate(45)" opacity="0.9"/><path d="M0 0 L-10 -37 L10 -37 Z" transform="rotate(-45)" opacity="0.9"/><path d="M0 0 L-9 -30 L9 -30 Z" transform="rotate(90)" opacity="0.75"/><path d="M0 0 L-9 -30 L9 -30 Z" transform="rotate(-90)" opacity="0.75"/></g><g fill="#bfe8cf" opacity="0.6"><circle cx="0" cy="-31" r="2.6"/><circle cx="-5" cy="-22" r="2"/><circle cx="5" cy="-22" r="2"/></g></g></svg>
           <% } %>
+          <% if (v.영상) { %><span class="vbadge">▶ 영상</span><% } %>
         </div>
         <div class="nm"><%= v.품종명 %></div>
         <div class="en"><%= v.영문명 %><% if (v.작출연도) { %><%= v.영문명 ? ', ' : '' %><%= v.작출연도 %><% } %></div>
@@ -171,6 +180,7 @@
       </div>
       <div class="ov-body">
         <div class="ov-ph" id="ovPh"></div>
+        <div class="ov-vid" id="ovVid" style="display:none"></div>
         <div>
           <div class="ov-num" id="ovNum"></div>
           <div class="ov-nm" id="ovNm"></div>
@@ -231,6 +241,17 @@
         if (d.cpost) { var a = document.createElement('a'); a.href = d.cpost; a.target = '_blank'; a.rel = 'noopener'; a.appendChild(img); ph.appendChild(a); } else ph.appendChild(img);
       }
       else { ph.innerHTML = PLACEHOLDER; }
+      // v33.9 동영상 (유튜브) — 열 때만 만들고, 닫거나 다른 품종으로 넘기면 지워서 소리가 계속 나지 않게
+      var vb = document.getElementById('ovVid');
+      vb.innerHTML = '';
+      if (d.video) {
+        var fr = document.createElement('iframe');
+        fr.src = d.video; fr.title = d.nm + ' 영상'; fr.loading = 'lazy';
+        fr.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+        fr.setAttribute('allowfullscreen', ''); fr.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        vb.className = 'ov-vid' + (d.vshort === '1' ? ' short' : '');
+        vb.appendChild(fr); vb.style.display = 'block';
+      } else { vb.style.display = 'none'; }
       // 하월시아 클럽 연동: 사진 주인 · 같은 이름 태그 게시물 보기
       var cb = document.getElementById('ovClub');
       if (d.club) {
@@ -246,6 +267,7 @@
       document.body.style.overflow = 'hidden';
     }
     function closeOv() {
+      document.getElementById('ovVid').innerHTML = '';
       document.getElementById('ov').classList.remove('show');
       document.body.style.overflow = '';
     }

@@ -20,7 +20,7 @@
     .find { display:flex; gap:8px; margin-bottom:10px; }
     .find input { flex:1; min-width:0; background:rgba(0,0,0,.3); border:1px solid rgba(212,175,55,.4); border-radius:10px; color:#fff; padding:11px 13px; font-size:15px; font-family:inherit; }
     .list { border:1px solid var(--line); border-radius:12px; background:rgba(0,0,0,0.22); overflow:hidden; }
-    .it { display:grid; grid-template-columns:44px 1fr minmax(150px,auto); gap:10px; padding:11px 12px; border-top:1px solid rgba(212,175,55,.13); align-items:start; }
+    .it { display:grid; grid-template-columns:48px 1fr minmax(150px,auto); gap:10px; padding:11px 12px; border-top:1px solid rgba(212,175,55,.13); align-items:start; }
     .it:first-child { border-top:none; }
     .it .no { color:var(--gold); font-weight:700; font-size:13px; padding-top:2px; }
     .it .num { font-family:Consolas,monospace; color:#E6C75A; font-size:13px; word-break:break-all; }
@@ -57,15 +57,15 @@
            var s = [r.no, r.number, r.name, r.eng, r.latin, r.mp, r.memo, r.raw].concat(r.fields.map(function (f) { return f.value; })).concat(r.sub ? [r.sub.name, r.sub.phone, r.sub.status] : []).join(' ').toLowerCase();
       %>
       <div class="it" data-s="<%= s %>">
-        <div class="no"><%= r.no || '·' %></div>
+        <div class="no" title="구글 시트 <%= r.line %>번째 줄"><%= r.line %></div>
         <div>
           <% if (r.number || r.name) { %>
             <% if (r.number) { %><div class="num"><%= r.number %></div><% } %>
-            <div class="nm"><%= r.name || '(이름 없음)' %><% if (r.eng || r.latin) { %><small><%= [r.eng, r.latin].filter(Boolean).join(' · ') %></small><% } %></div>
+            <% if (r.name || r.eng || r.latin) { %><div class="nm"><%= r.name %><% if (r.eng || r.latin) { %><small><%= [r.eng, r.latin].filter(Boolean).join(' · ') %></small><% } %></div><% } %>
           <% } else { %>
             <div class="raw"><%= r.raw.length > 160 ? r.raw.slice(0, 160) + '…' : r.raw %></div>
           <% } %>
-          <% var etc = []; if (r.mp) etc.push('MP ' + r.mp); if (r.extra && r.extra.length && (r.number || r.name)) etc.push(r.extra.join(' / ')); %>
+          <% var etc = []; if (r.noTag) etc.push(r.noTag); if (r.mp) etc.push('MP ' + r.mp); if (r.extra && r.extra.length && (r.number || r.name)) etc.push(r.extra.join(' / ')); %>
           <% if (etc.length || r.memo) { %><div class="etc"><%= etc.join(' · ') %><% if (r.memo) { %><%= etc.length ? ' · ' : '' %><% if (r.memoUrl) { %><a href="<%= r.memo %>" target="_blank" rel="noopener">🔗 상품 링크</a><% } else { %>메모: <%= r.memo.length > 50 ? r.memo.slice(0, 50) + '…' : r.memo %><% } %><% } %></div><% } %>
           <% if (r.sub) { %><div class="sub">📝 손님 제출: <%= [r.sub.name, r.sub.phone, r.sub.date, r.sub.status].filter(Boolean).join(' · ') %></div><% } %>
         </div>
@@ -78,8 +78,9 @@
     </div>
     <div class="meta">
       구글 시트 「<%= tab %>」 탭을 그대로 읽어 보여 줍니다 (시트는 바꾸지 않음 · 45초 안에 다시 열면 저장된 것).
-      「뽑음」: ✓ 둘 다 = 라벨 둘 다 · 영문판만 · 한글판만 (시트 맨 위 설명 기준).
+      왼쪽 숫자 = 구글 시트 줄 번호 (시트에서 바로 찾을 수 있음). 「뽑음」: ✓ 둘 다 = 라벨 둘 다 · 영문판만 · 한글판만 (시트 맨 위 설명 기준).
       <% if (view.example) { %>탭 맨 위 작성 예시 줄(No 0)은 숨겼습니다.<% } %>
+      <% if (view.blank) { %>No 만 적혀 있고 내용이 빈 줄 <%= view.blank %>개는 숨겼습니다.<% } %>
     </div>
   </div>
   <script>

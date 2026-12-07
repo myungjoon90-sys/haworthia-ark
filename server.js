@@ -57,9 +57,9 @@ bucketBackup.start();
 // v33: 시트가 쓰기를 거절해도 손님 신청(정품 등록·멤버십 가입)을 잃지 않도록 서버에 먼저 보관 → 풀리면 자동 기록
 const { makeWriteQueue, isSheetTrouble, korErr } = require('./lib/write_queue');
 const writeq = makeWriteQueue({ dataDir: DATA_DIR });
-const _arkListRaw = sheets.getArkList, _arkRowsRaw = sheets.listArkListRows, _arkSetRaw = sheets.setArkListPhoto, _arkAddRaw = sheets.addArkListRow;
+const _arkListRaw = sheets.getArkList, _arkRowsRaw = sheets.listArkListRows, _arkSetRaw = sheets.setArkListPhoto, _arkAddRaw = sheets.addArkListRow, _arkVideoRaw = sheets.setArkListVideo;
 sheets.getArkList = async (...a) => gallery.applyGroups(await _arkListRaw.apply(sheets, a));
-const galleryFlush = () => gallery.flush((...a) => _arkRowsRaw.apply(sheets, a), (...a) => _arkSetRaw.apply(sheets, a), (...a) => _arkAddRaw.apply(sheets, a)).catch((e) => ({ error: korErr(e) }));
+const galleryFlush = () => gallery.flush((...a) => _arkRowsRaw.apply(sheets, a), (...a) => _arkSetRaw.apply(sheets, a), (...a) => _arkAddRaw.apply(sheets, a), (...a) => _arkVideoRaw.apply(sheets, a)).catch((e) => ({ error: korErr(e) }));
 // 쓰기가 막혔을 때: 드라이브에 이유를 물어봄 (읽기만) → 「잠금」이면 푸는 방법을 알려 줌
 // 잠금도 아니고 편집 권한도 있는데 403 이면: 시트 소유자 구글 계정 저장용량 초과가 가장 흔한 원인 (2026-11-22 확인)
 const STORAGE_HINT = ' 잠금·권한은 정상이라, 시트 주인 구글 계정의 저장용량(무료 15GB)이 가득 찼을 가능성이 큽니다 — one.google.com/storage 에서 확인해 주세요.';
@@ -262,7 +262,7 @@ app.post('/admin/gallery/photo', requireLogin, upload.single('photo'), async (re
       if (!(parseInt(req.body.row, 10) >= 2)) throw Object.assign(new Error('시트에 아직 없는 줄'), { pendingOnly: true });
       await _arkSetRaw.call(sheets, req.body.row, req.body.name, url);
       // 시트에 적혔으면 서버 쪽 대기 기록은 정리
-      gallery.flush((...a) => _arkRowsRaw.apply(sheets, a), (...a) => _arkSetRaw.apply(sheets, a), (...a) => _arkAddRaw.apply(sheets, a)).catch(() => {});
+      galleryFlush();
     } catch (e) {
       if (gallery.isRowMismatch(e)) throw e;
       why = e.pendingOnly ? '시트로 옮기기를 기다리는 새 품종' : await galleryWhy(e);
@@ -275,6 +275,28 @@ app.post('/admin/gallery/photo', requireLogin, upload.single('photo'), async (re
     if (req.file && req.file.path) fs.unlink(req.file.path, () => {});
     if (wantJson) return res.json({ ok: false, error: korErr(err) });
     res.redirect('/admin/gallery?err=' + encodeURIComponent(korErr(err)));
+  }
+});
+// v33.9 (2026-12-07 사장님 A안): 갤러리 동영상 = 유튜브 링크만 (방주리스트 J열). 빈 값이면 영상 빼기
+app.post('/admin/gallery/video', requireLogin, async (req, res) => {
+  try {
+    const { parseYoutube } = require('./lib/youtube');
+    const raw = String(req.body.url || '').trim();
+    const v = raw ? parseYoutube(raw) : null;
+    if (raw && !v) throw new Error('유튜브 주소가 아닙니다. 유튜브에서 「공유 → 링크 복사」로 받은 주소를 넣어 주세요.');
+    const url = v ? (v.shorts ? `https://youtube.com/shorts/${v.id}` : `https://youtu.be/${v.id}`) : '';
+    let pending = false;
+    try {
+      if (!(parseInt(req.body.row, 10) >= 2)) throw Object.assign(new Error('시트에 아직 없는 줄'), { pendingOnly: true });
+      await _arkVideoRaw.call(sheets, req.body.row, req.body.name, url);
+    } catch (e) {
+      if (gallery.isRowMismatch(e)) throw e;
+      gallery.put({ maker: req.body.maker, name: req.body.name, video: url, why: e.pendingOnly ? '시트로 옮기기를 기다리는 새 품종' : await galleryWhy(e) });
+      pending = true;
+    }
+    res.json({ ok: true, url, pending });
+  } catch (err) {
+    res.json({ ok: false, error: korErr(err) });
   }
 });
 app.post('/admin/gallery/flush', requireLogin, async (req, res) => {
@@ -719,6 +741,9 @@ app.get('/list', async (req, res) => {
   const isMember = !!(req.session && req.session.memberNo);
   try {
     const groups = applyClubPhotos(await sheets.getArkList());
+    // v33.9 동영상: 시트 J열 유튜브 링크 → 재생 주소
+    const yt = require('./lib/youtube');
+    for (const g of groups) for (const v of g.품종 || []) { const p = yt.parseYoutube(v.동영상); v.영상 = p ? { src: yt.embedUrl(p), shorts: p.shorts } : null; }
     const ownership = isMember ? await sheets.getOwnershipMap().catch(() => ({})) : {};
     res.render('ark_list', { groups, isMember, ownership, error: null });
   } catch (err) {
