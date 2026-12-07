@@ -120,7 +120,7 @@
       function tierInfo(g) {
         const s = String(g || '').trim().toUpperCase();
         if (/블랙|BLACK/.test(s)) return { cls: 't-black', label: 'BLACK · MEMBERS ONLY' };
-        if (/로얄|ROYAL/.test(s)) return { cls: 't-royal', label: 'ROYAL' };
+        if (/로얄|ROYAL/.test(s)) return { cls: 't-royal', label: 'ROYAL GOLD' };
         if (/골드|GOLD/.test(s))  return { cls: 't-gold',  label: 'GOLD' };
         if (/레드|적박|RED/.test(s)) return { cls: 't-red', label: 'RED' };
         if (/그린|녹박|GREEN/.test(s)) return { cls: 't-green', label: 'GREEN' };
@@ -168,7 +168,7 @@
     <% if (!groups.length) { %><div class="empty">등재된 품종이 아직 없습니다.</div><% } %>
 
     <div class="note">※ 등급은 매년 갱신되나, 구매 연도에 해당하는 등급으로 인정됩니다.<br/>방주 등재 품종의 무단 증식·조직배양은 협의서에 따라 금지됩니다.</div>
-    <div class="backlink"><a href="/about">← 방주 프로젝트 소개</a> &nbsp;·&nbsp; <a href="/royal">로얄넘버 정품 등록 →</a><% if (typeof isMember !== 'undefined' && isMember) { %> &nbsp;·&nbsp; <a href="/vote">등재 투표 →</a><% } %></div>
+    <div class="backlink"><a href="/about">← 방주 프로젝트 소개</a> &nbsp;·&nbsp; <a href="/royal">골드·로얄골드 넘버 정품 등록 →</a><% if (typeof isMember !== 'undefined' && isMember) { %> &nbsp;·&nbsp; <a href="/vote">등재 투표 →</a><% } %></div>
   </div>
 
   <!-- 상세 오버레이 -->

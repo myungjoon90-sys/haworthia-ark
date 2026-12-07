@@ -23,7 +23,7 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-15';  // v34.6 활동왕 안내 창 — 폰이 새 css 를 받도록
+const VERSION = 'club-17';  // v34.9 대표 사진·태그 칸 (v34.8 club-16)  // v34.8 글쓰기 자동완성 바뀜 (v34.6 club-15) 활동왕 안내 창 — 폰이 새 css 를 받도록
 // (예전) const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----
@@ -179,7 +179,7 @@ function mountClub(app, deps) {
     '{n}/10장', '새 식물 이름을 입력해 주세요.', '저장하는 중…', '저장', '사진 또는 내용을 입력해 주세요.', '올리는 중… {p}%', '등록', '서버 응답 오류',
     '인터넷 연결을 확인해 주세요.', '올리는 중…', '보내는 중…', '인증번호 받기', '시험 모드: 인증번호 {code}', '방주 멤버로 확인되었습니다 ✦',
     '보증서 확인 중…', '보증서 연결하기', '🛡 정품으로 연결되었습니다 ({how})', '연결 신청이 접수되었습니다. 운영자 확인 후 🛡 배지가 붙습니다.',
-    '아래 공유 버튼 → 「홈 화면에 추가」', '새 태그로 입력', '국가를 먼저 선택해 주세요.', '게시물 {n}개', '품종명', '휴대폰 번호', '구매자 전용 링크', '정품 등록 번호 일치',
+    '아래 공유 버튼 → 「홈 화면에 추가」', '새 태그로 입력', '내 온실', '태그', '태그가 없습니다', '빼기', '국가를 먼저 선택해 주세요.', '게시물 {n}개', '품종명', '휴대폰 번호', '구매자 전용 링크', '정품 등록 번호 일치',
     '＋ 팔로우', '팔로잉', '휴대폰 알림이 설정되었습니다.', '휴대폰 알림이 해제되었습니다.', '이 기기는 알림을 지원하지 않습니다.', '알림을 받으려면 권한 허용이 필요합니다. 휴대폰 설정에서 허용해 주세요.',
     '켜기', '끄기', '켜는 중…', '만드는 중…', '사진이 저장되었습니다.', '주소를 복사했습니다.', '사진을 만들지 못했습니다.',
     '{n}일 성장일기', '{n}일의 변화', '▼ {n}일 뒤', '기록 {n}개', '사진으로 보는 하월시아 성장 기록', '하월시아 클럽', '닫기',
@@ -308,7 +308,27 @@ function mountClub(app, deps) {
     return k;
   }
   // 띄어 쓴 품종명 알아보기용: 방주 품종명이거나 이미 있는 태그
-  T.setKnown((k) => ark.names.has(k) || !!q('SELECT 1 FROM tags WHERE key=?').get(k));
+  // v34.8 (2026-12-07 사장님: 「태그를 띄어 쓰면 다르게 인식된다 → 같이 인식되도록」): 회원 온실 식물 이름도 포함
+  //  → 「#나이트 오브갤럭시」 = 「#나이트오브갤럭시」 (전엔 처음 쓰는 이름이면 「#나이트」만 태그가 됐음)
+  T.setKnown((k) => ark.names.has(k) || !!q('SELECT 1 FROM tags WHERE key=?').get(k) || !!q('SELECT 1 FROM plants WHERE tag_key=? AND deleted=0 LIMIT 1').get(k));
+  // v34.8: 예전 글 다시 읽기 (한 번만) — 띄어 써서 앞 낱말만 태그가 된 글을 온실 식물 이름 기준으로 바로잡음
+  //  태그 묶음이 달라지는 글만 고침 · 아는 이름은 늘기만 하므로 이미 붙은 태그가 떨어지는 일은 없음
+  function rejoinOldTags() {
+    if (q("SELECT 1 FROM kv WHERE k='tag_rejoin_v348'").get()) return 0;
+    let n = 0;
+    for (const p of q('SELECT id, body, plant_id FROM posts WHERE deleted=0').all()) {
+      const plant = p.plant_id ? q('SELECT tag_key, name FROM plants WHERE id=?').get(p.plant_id) : null;
+      const want = new Set(T.parseTags(p.body).map((t) => resolveTag(t.key)));
+      if (plant && plant.tag_key) want.add(resolveTag(plant.tag_key));
+      const have = new Set(q('SELECT tag_key FROM post_tags WHERE post_id=?').all(p.id).map((x) => x.tag_key));
+      if (want.size === have.size && [...want].every((k) => have.has(k))) continue;
+      setPostTags(p.id, p.body, plant); n++;
+    }
+    q("INSERT OR REPLACE INTO kv(k,v) VALUES('tag_rejoin_v348',?)").run(String(now()));
+    if (n) console.log('[club] 띄어 쓴 태그 다시 읽기: 글 ' + n + '개 고침 (v34.8)');
+    return n;
+  }
+  setTimeout(() => { arkData(8000).catch(() => {}).finally(() => { try { rejoinOldTags(); } catch (e) { console.warn('[club] 태그 다시 읽기 실패:', e.message); } }); }, 30 * 1000).unref?.();
   // 보이는 이름: 방주 등재 품종은 방주 이름(띄어쓰기 포함) → 운영자가 정한 이름 → 처음 쓰인 이름
   function tagLabel(key) {
     const off = ark.official.get(key);
@@ -647,6 +667,16 @@ function mountClub(app, deps) {
     if (req.query.edit) {
       edit = q('SELECT * FROM posts WHERE id=? AND user_id=? AND deleted=0').get(parseInt(req.query.edit, 10), req.user.id);
       if (edit) edit.photos = q('SELECT * FROM photos WHERE post_id=? ORDER BY ord').all(edit.id);
+      if (edit) {   // v34.9 태그 칸: 내용 속 #태그(띄어 쓴 것 포함) → [{key, word, raws}]
+        const by = new Map();
+        for (const sp of T.hashSpans(edit.body)) {
+          if (!sp.key || sp.num) continue;
+          const k = resolveTag(sp.key), raw = String(edit.body).slice(sp.start, sp.end);
+          if (!by.has(k)) by.set(k, { key: k, word: T.tagWord(tagLabel(k)), raws: [] });
+          if (!by.get(k).raws.includes(raw)) by.get(k).raws.push(raw);
+        }
+        edit.tagList = [...by.values()].slice(0, 10);
+      }
     }
     const preTag = req.query.tag ? T.tagWord(tagLabel(T.tagKey(req.query.tag))) : '';
     const spMap = {};
@@ -1204,6 +1234,26 @@ self.addEventListener('fetch',e=>{
   r.get('/privacy', (req, res) => {
     page(res, 'privacy', { title: '개인정보처리방침', pv: privacyCfg(), kakaoOn: kakaoOn(), siteUrl: originOf(req) + req.B });
   });
+  // v34.8 운영자가 회원 닉네임 바꾸기 — 「지양」 같은 운영자 이름 허용 · 3개월 제한 없음(회원 본인의 다음 변경 기한도 그대로)
+  r.post('/api/admin/nick', (req, res) => {
+    if (!needAdmin(req, res)) return;
+    const from = String(req.body.from || '').normalize('NFC').trim().replace(/^@/, '');
+    const to = String(req.body.to || '').normalize('NFC').trim();
+    const u = from ? q('SELECT * FROM users WHERE nick_key=?').get(from.toLowerCase()) : null;
+    if (!u) return fail(res, 404, '「' + from + '」 닉네임의 회원이 없습니다. 회원 목록의 닉네임을 그대로 입력해 주세요.');
+    if (to.length < 2 || to.length > 16) return fail(res, 400, '닉네임은 2~16자로 입력해 주세요.');
+    if (!/^[\p{L}\p{N}_.]+$/u.test(to)) return fail(res, 400, '닉네임에는 문자·숫자·_ . 만 사용할 수 있습니다. (띄어쓰기 불가)');
+    const key = to.toLowerCase();
+    const ex = q('SELECT id FROM users WHERE nick_key=?').get(key);
+    if (ex && ex.id !== u.id) return fail(res, 409, '이미 다른 회원이 사용 중인 닉네임입니다.');
+    tx(db, () => {
+      q('UPDATE users SET nick=?, nick_key=? WHERE id=?').run(to, key, u.id);
+      if (u.nick_key !== key) q('INSERT OR REPLACE INTO nick_history(old_key,user_id,changed_at) VALUES(?,?,?)').run(u.nick_key, u.id, now());
+      q('DELETE FROM nick_history WHERE old_key=?').run(key);
+    });
+    console.log('[club] 운영자가 닉네임 변경: ' + u.nick + ' → ' + to);
+    res.json({ ok: true, nick: to });
+  });
   r.post('/api/admin/privacy', (req, res) => {
     if (!needAdmin(req, res)) return;
     const c = privacyCfg();
@@ -1299,7 +1349,8 @@ self.addEventListener('fetch',e=>{
       }
       const idx = Object.keys(full).map(Number).sort((a, b) => a - b).slice(0, 10);
       if (!idx.length && !body) { dropFiles(files); return fail(res, 400, '사진 또는 내용을 입력해 주세요.'); }
-      if (limited('post:' + req.user.id, 30, DAY)) { dropFiles(files); return fail(res, 429, '하루 30개까지 등록할 수 있습니다.'); }
+      // v35.2 (2026-12-07 사장님: 「하루 업로드와 댓글 개수 제한 없애줘」 → ① 클럽 한도) 30 → 300: 사실상 없음, 기계적 도배만 막음
+      if (limited('post:' + req.user.id, 300, DAY)) { dropFiles(files); return fail(res, 429, '짧은 시간에 너무 많은 게시물이 등록되었습니다. 내일 다시 시도해 주세요.'); }
       const result = tx(db, () => {
         const plant = pickPlant(req, req.body);
         const info = q('INSERT INTO posts(user_id,plant_id,body,created_at) VALUES(?,?,?,?)').run(req.user.id, plant ? plant.id : null, body, now());
@@ -1341,6 +1392,14 @@ self.addEventListener('fetch',e=>{
       tx(db, () => {
         const plant = pickPlant(req, req.body);
         q('UPDATE posts SET body=?, plant_id=?, edited_at=? WHERE id=?').run(body, plant ? plant.id : null, now(), p.id);
+        // v34.9 대표 사진 바꾸기: order = 사진 번호를 새 순서대로 (이 글의 사진이 빠짐없이 한 번씩일 때만)
+        if (req.body.order) {
+          const ids = String(req.body.order).split(',').map((x) => parseInt(x, 10)).filter((x) => x > 0);
+          const have = q('SELECT id FROM photos WHERE post_id=? ORDER BY ord').all(p.id).map((x) => x.id);
+          if (ids.length === have.length && new Set(ids).size === ids.length && ids.every((x) => have.includes(x))) {
+            ids.forEach((id, i) => q('UPDATE photos SET ord=? WHERE id=? AND post_id=?').run(i, id, p.id));
+          }
+        }
         if (String(req.body.species_pick || '') === 'auto') q("UPDATE posts SET species_src='auto' WHERE id=?").run(p.id);
         setPostTags(p.id, body, plant);
         applyPickedSpecies(p.id, req.body);
@@ -1378,7 +1437,8 @@ self.addEventListener('fetch',e=>{
     if (isBlocked(p.user_id, req.user.id)) return fail(res, 403, '이 게시물에는 댓글을 등록할 수 없습니다.');
     const body = String(req.body.body || '').trim().slice(0, 500);
     if (!body) return fail(res, 400, '댓글을 입력해 주세요.');
-    if (limited('cmt:' + req.user.id, 100, DAY)) return fail(res, 429, '하루 댓글 작성 한도를 초과했습니다.');
+    // v35.2 100 → 1,000 (사실상 없음, 기계적 도배만 막음)
+    if (limited('cmt:' + req.user.id, 1000, DAY)) return fail(res, 429, '짧은 시간에 너무 많은 댓글이 등록되었습니다. 내일 다시 시도해 주세요.');
     const info = q('INSERT INTO comments(post_id,user_id,body,created_at) VALUES(?,?,?,?)').run(p.id, req.user.id, body, now());
     const cid = Number(info.lastInsertRowid);
     notify.add(p.user_id, 'comment', { actor: req.user.id, post: p.id, comment: cid, ukey: `cmt:${cid}` });
@@ -1526,6 +1586,13 @@ self.addEventListener('fetch',e=>{
       : q(`SELECT t.key, t.label, COUNT(p.id) n FROM tags t JOIN post_tags pt ON pt.tag_key=t.key JOIN posts p ON p.id=pt.post_id AND ${VISIBLE}
            WHERE t.merged_into='' GROUP BY t.key ORDER BY n DESC LIMIT 12`).all();
     for (const x of rows) { seen.add(x.key); out.push({ key: x.key, word: T.tagWord(x.label), label: x.label, n: x.n, ark: ark.official.has(x.key) }); }
+    // v34.8: 내 온실 식물 이름도 후보로 (띄어 쓴 이름이어도 붙여서 넣음)
+    if (k && req.user) {
+      for (const p of q('SELECT name, tag_key FROM plants WHERE user_id=? AND deleted=0 AND tag_key<>\'\' ORDER BY id DESC LIMIT 200').all(req.user.id)) {
+        if (seen.has(p.tag_key) || !p.tag_key.includes(k)) continue;
+        seen.add(p.tag_key); out.push({ key: p.tag_key, word: T.tagWord(p.name), label: p.name, n: 0, ark: false, mine: true });
+      }
+    }
     if (k) {
       const extra = [];
       for (const [kk, name] of ark.names) {

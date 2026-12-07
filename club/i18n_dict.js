@@ -306,10 +306,10 @@ module.exports = {
   "点击后前往方舟网站",
   "點擊後前往方舟網站"
  ],
- "가지고 있는 로얄넘버 정품 등록": [
-  "Register a Royal Number you own",
-  "登记你持有的皇家编号",
-  "登記你持有的皇家編號"
+ "가지고 있는 골드·로얄골드 넘버 정품 등록": [
+  "Register your Gold / Royal Gold number",
+  "登记你持有的金级·皇家金级编号",
+  "登記你持有的金級·皇家金級編號"
  ],
  "방주 갤러리 — 등재 품종": [
   "Ark gallery — listed varieties",
@@ -2506,5 +2506,55 @@ module.exports = {
   "up to {n} a day",
   "每天最多 {n} 个",
   "每天最多 {n} 個"
+ ],
+ "사진을 누르면 대표 사진으로 바뀝니다. ✂를 누르면 표시 영역을 다시 지정할 수 있습니다.": [
+  "Tap a photo to make it the cover photo. Tap ✂ to adjust the visible area.",
+  "点按照片即可设为封面。点按 ✂ 可重新调整显示区域。",
+  "點按照片即可設為封面。點按 ✂ 可重新調整顯示區域。"
+ ],
+ "사진을 누르면 대표 사진으로 바뀝니다. 사진 추가·삭제는 할 수 없습니다.": [
+  "Tap a photo to make it the cover photo. Photos cannot be added or removed.",
+  "点按照片即可设为封面。不能添加或删除照片。",
+  "點按照片即可設為封面。不能新增或刪除照片。"
+ ],
+ "태그": [
+  "Tags",
+  "标签",
+  "標籤"
+ ],
+ "태그 추가": [
+  "Add tag",
+  "添加标签",
+  "新增標籤"
+ ],
+ "태그가 없습니다": [
+  "No tags",
+  "没有标签",
+  "沒有標籤"
+ ],
+ "빼기": [
+  "Remove",
+  "移除",
+  "移除"
+ ],
+ "✕를 누르면 내용에서 빠집니다. 내용의 #품종명을 직접 고쳐도 됩니다. 선택한 식물의 이름도 태그로 붙습니다.": [
+  "Tap ✕ to remove a tag from the text. You can also edit the #variety names in the text directly. The selected plant's name is added as a tag too.",
+  "点按 ✕ 即可从内容中移除。也可以直接修改内容中的 #品种名。所选植物的名称也会作为标签添加。",
+  "點按 ✕ 即可從內容中移除。也可以直接修改內容中的 #品種名。所選植物的名稱也會作為標籤加入。"
+ ],
+ "로얄골드": [
+  "Royal Gold",
+  "皇家金级",
+  "皇家金級"
+ ],
+ "짧은 시간에 너무 많은 게시물이 등록되었습니다. 내일 다시 시도해 주세요.": [
+  "Too many posts in a short time. Please try again tomorrow.",
+  "短时间内发布了太多帖子。请明天再试。",
+  "短時間內發布了太多貼文。請明天再試。"
+ ],
+ "짧은 시간에 너무 많은 댓글이 등록되었습니다. 내일 다시 시도해 주세요.": [
+  "Too many comments in a short time. Please try again tomorrow.",
+  "短时间内发表了太多评论。请明天再试。",
+  "短時間內發表了太多留言。請明天再試。"
  ]
 };

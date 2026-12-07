@@ -764,7 +764,10 @@ app.get('/verify', async (req, res) => {
   const q = (req.query.n || '').trim();
   if (!q) return res.render('verify', { q: '', result: null, error: null });
   try {
-    const result = await sheets.verifyNumber(q);
+    // v35.1 짧은 넘버(G0001 · RG0762)도 조회
+    let n = q;
+    try { const sc = await sheets.resolveShortNumber(q); if (sc && sc.full) n = sc.full; } catch (e) {}
+    const result = await sheets.verifyNumber(n);
     res.render('verify', { q, result, error: null });
   } catch (err) {
     console.error(err);
@@ -1156,12 +1159,14 @@ app.post('/royal', upload.single('photo'), async (req, res) => {
   const now = new Date();
   const stamp = now.toISOString().slice(0, 10) + ' ' + now.toTimeString().slice(0, 5);
   try {
-    if (!form.number) throw new Error('로얄넘버를 입력해 주세요.');
+    if (!form.number) throw new Error('골드·로얄골드 넘버를 입력해 주세요.');
     if (!form.vname) throw new Error('품종명(라벨에 적힌 이름)을 입력해 주세요.');
     if (!form.name) throw new Error('성함을 입력해 주세요.');
     if (!form.phone.replace(/[^0-9]/g, '').match(/^01[0-9]{8,9}$/)) throw new Error('휴대폰 번호를 정확히 입력해 주세요. (예: 01012345678)');
     if (!form.agree) throw new Error('개인정보 수집·이용에 동의해 주셔야 등록이 가능합니다.');
     if (!req.file) throw new Error('개체와 라벨이 함께 나온 사진을 반드시 올려 주세요. (도용 방지를 위한 실물 확인용)');
+    // v35.1 짧은 넘버(G0001 · RG0762)면 시트에서 전체 넘버를 찾아 그것으로 등록 (못 찾으면 적은 그대로 → 관리자 확인)
+    try { const sc = await sheets.resolveShortNumber(form.number); if (sc && sc.code) form.number = sc.full || sc.code; } catch (e) { console.warn('[정품등록] 짧은 넘버 찾기 실패:', e.message); }
     const 제출사진 = photoUrl(req, req.file.filename);
     const sub = { form: { number: form.number, vname: form.vname, name: form.name, phone: form.phone }, stamp, 제출사진 };
 

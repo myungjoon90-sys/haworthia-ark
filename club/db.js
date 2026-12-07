@@ -122,6 +122,7 @@ function openDb(dataDir) {
     CREATE INDEX IF NOT EXISTS ix_cmt_post ON comments(post_id);
     CREATE INDEX IF NOT EXISTS ix_plants_user ON plants(user_id);
     CREATE INDEX IF NOT EXISTS ix_plants_cert ON plants(cert_key);
+    CREATE INDEX IF NOT EXISTS ix_plants_tag ON plants(tag_key);   -- v34.8 띄어 쓴 태그를 온실 식물 이름으로도 알아보기
     CREATE INDEX IF NOT EXISTS ix_sms_phone ON sms_codes(phone, created_at);
   `);
   // ---- 종(만상·옥선…) — 2026-11-16 추가. 예전 데이터베이스에도 칸을 붙인다 ----

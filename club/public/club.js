@@ -260,14 +260,17 @@
     function current() {
       var pos = ta.selectionStart, txt = ta.value.slice(0, pos);
       var m = /#([\p{L}\p{N}_]*)$/u.exec(txt);
-      return m ? { start: pos - m[0].length, end: pos, q: m[1] } : null;
+      if (m) return { start: pos - m[0].length, end: pos, q: m[1] };
+      // v34.8: 띄어 쓰는 중 (#나이트 오브) — 붙인 글자로 찾되, 진짜 후보가 있을 때만 상자를 띄움
+      var m2 = /#([\p{L}\p{N}_]+(?:[ \t]+[\p{L}\p{N}_]+){1,3})$/u.exec(txt);
+      return m2 ? { start: pos - m2[0].length, end: pos, q: m2[1].replace(/[ \t]+/g, ''), spaced: true } : null;
     }
     function hide() { box.style.display = 'none'; items = []; }
     function render() {
       if (!items.length) return hide();
       box.innerHTML = items.map(function (it, i) {
         return '<div data-i="' + i + '" class="' + (i === sel ? 'on' : '') + '"><b>#' + esc(it.word) + '</b>' +
-          '<small>' + (it.fresh ? L('새 태그로 입력') : it.n ? L('게시물 {n}개', { n: it.n }) : L('품종명')) + '</small></div>';
+          '<small>' + (it.fresh ? L('새 태그로 입력') : it.mine ? L('내 온실') : it.n ? L('게시물 {n}개', { n: it.n }) : L('품종명')) + '</small></div>';
       }).join('');
       box.style.display = 'block';
     }
@@ -289,8 +292,10 @@
         fetch(B + '/api/tags?q=' + encodeURIComponent(qv), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
           if (my !== seq || !tok) return;
           items = (r.list || []).slice(0, 8);
+          // 띄어 쓰는 중이면 붙인 이름으로 시작하는 진짜 후보만 (「#만상 예뻐요」 같은 글에 상자가 뜨지 않게)
+          if (tok && tok.spaced) { var qk = tok.q.toLowerCase(); items = items.filter(function (x) { return String(x.key).indexOf(qk) === 0; }); if (!items.length) return hide(); }
           // 지금 치고 있는 글자 그대로도 고를 수 있게 (새 품종명)
-          if (tok && tok.q && !items.some(function (x) { return x.key === tok.q.toLowerCase(); })) items.push({ word: tok.q, key: tok.q.toLowerCase(), n: 0, ark: false, fresh: true });
+          else if (tok && tok.q && !items.some(function (x) { return x.key === tok.q.toLowerCase(); })) items.push({ word: tok.q, key: tok.q.toLowerCase(), n: 0, ark: false, fresh: true });
           sel = 0; render();
         }).catch(hide);
       }, 140);
@@ -335,6 +340,8 @@
           '<button type="button" class="rm" aria-label="' + L('삭제') + '">✕</button>' +
           (s.src ? '<button type="button" class="cut" aria-label="' + L('자르기') + '">✂</button>' : '');
         d.querySelector('.rm').onclick = function () { URL.revokeObjectURL(s.url); shots.splice(i, 1); drawThumbs(); };
+        // v34.9 사진을 누르면 대표(첫 번째)로
+        d.querySelector('img').onclick = function () { if (i === 0) return; shots.unshift(shots.splice(i, 1)[0]); drawThumbs(); };
         if (s.src) d.querySelector('.cut').onclick = function () { cropOpen([s]); };
         thumbs.appendChild(d);
       });
@@ -545,6 +552,56 @@
       if (!spBox.getAttribute('data-cur')) spAuto();
     }
 
+    // v34.9 수정 화면: 사진을 누르면 대표로 (저장할 때 순서를 보냄)
+    var eth = $('#ethumbs');
+    if (eth) eth.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ph]'); if (!b || b === eth.firstElementChild) return;
+      eth.insertBefore(b, eth.firstElementChild);
+      $$('[data-ph]', eth).forEach(function (x, i) {
+        x.classList.toggle('rep', i === 0);
+        var one = x.querySelector('.one'); if (one) one.parentNode.removeChild(one);
+        if (i === 0) { var sp = document.createElement('span'); sp.className = 'one'; sp.textContent = L('대표'); x.appendChild(sp); }
+      });
+    });
+    // v34.9 수정 화면 태그 칸: 내용 속 #태그를 칩으로 · ✕ = 내용에서 빼기 · ＋ = 내용 끝에 # (자동완성이 뜸)
+    var etags = $('#etags');
+    if (etags) {
+      var tlist = []; try { tlist = JSON.parse(etags.getAttribute('data-list') || '[]'); } catch (x) {}
+      var chips = $('#etagchips'), bodyEl = $('#body');
+      var drawTags = function () {
+        var v = bodyEl.value;
+        var live = tlist.filter(function (tg) { return tg.raws.some(function (r) { return v.indexOf(r) !== -1; }); });
+        // 새로 친 #태그(한 낱말)도 보이게
+        var seen = {}; live.forEach(function (tg) { seen[tg.key] = 1; });
+        (v.match(/#[\p{L}\p{N}_]{1,40}/gu) || []).forEach(function (h) {
+          var k = h.slice(1).toLowerCase(); if (/^\d+$/.test(k) || seen[k]) return;
+          if (live.some(function (tg) { return tg.raws.some(function (r) { return r.indexOf(h) === 0; }); })) return;
+          seen[k] = 1; live.push({ key: k, word: h.slice(1), raws: [h], fresh: true });
+        });
+        chips.innerHTML = live.length ? live.map(function (tg, i) {
+          return '<span class="chip">#' + esc2(tg.word) + '<button type="button" data-ti="' + i + '" aria-label="' + L('빼기') + '">✕</button></span>';
+        }).join('') : '<small style="color:var(--sub)">' + L('태그가 없습니다') + '</small>';
+        chips._live = live;
+      };
+      var esc2 = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+      chips.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-ti]'); if (!b) return;
+        var tg = (chips._live || [])[+b.getAttribute('data-ti')]; if (!tg) return;
+        var v = bodyEl.value;
+        tg.raws.slice().sort(function (a, b2) { return b2.length - a.length; }).forEach(function (r) { v = v.split(r).join(''); });
+        bodyEl.value = v.replace(/[ \t]{2,}/g, ' ').replace(/^[ \t]+/gm, '');
+        drawTags();
+      });
+      $('#etagadd').addEventListener('click', function () {
+        var v = bodyEl.value.replace(/\s+$/, '');
+        bodyEl.value = v + (v ? ' ' : '') + '#';
+        bodyEl.focus(); var p = bodyEl.value.length; bodyEl.setSelectionRange(p, p);
+        bodyEl.dispatchEvent(new Event('input'));
+      });
+      bodyEl.addEventListener('input', drawTags);
+      drawTags();
+    }
+
     wf.addEventListener('submit', function (e) {
       e.preventDefault();
       var body = $('#body').value.trim();
@@ -560,7 +617,9 @@
       } else if (plantId) fd.append('plant_id', plantId);
       var btn = $('#wsubmit'); btn.disabled = true;
       if (editId) {
-        var o = { body: body, species: spChoice || '', species_pick: spManual ? 'user' : 'auto' }; if (plantId === 'new') o.new_plant = $('#newplantname').value.trim(); else if (plantId) o.plant_id = plantId;
+        var o = { body: body, species: spChoice || '', species_pick: spManual ? 'user' : 'auto' };
+        if (eth) o.order = $$('[data-ph]', eth).map(function (x) { return x.getAttribute('data-ph'); }).join(',');
+        if (plantId === 'new') o.new_plant = $('#newplantname').value.trim(); else if (plantId) o.plant_id = plantId;
         btn.textContent = L('저장하는 중…');
         api('/api/posts/' + editId + '/edit', o).then(function (r) {
           if (!r.ok) { btn.disabled = false; btn.textContent = L('저장'); err.textContent = r.error; err.style.display = 'block'; return; }

@@ -15,7 +15,7 @@
   <div class="tree"><div class="p"><small>MOTHER <%= t('모본') %></small><%= info.모본 || '—' %></div><div class="x">×</div><div class="p"><small>FATHER <%= t('부본') %></small><%= info.부본 || '—' %></div><div class="down"></div><div class="me"><%= pl.name %></div></div>
   <% } %>
   <dl>
-    <% if (info.등급) { %><dt><%= t('등급') %></dt><dd><%= t(({녹박:'그린',적박:'레드',골드:'골드',로얄:'로얄'})[info.등급] || info.등급) %></dd><% } %>
+    <% if (info.등급) { %><dt><%= t('등급') %></dt><dd><%= t(({녹박:'그린',적박:'레드',골드:'골드',로얄:'로얄골드'})[info.등급] || info.등급) %></dd><% } %>
     <% if (info.육종가) { %><dt><%= t('육종가') %></dt><dd><%= info.육종가 %></dd><% } %>
     <% if (info.육종연도) { %><dt><%= t('육종연도') %></dt><dd><%= info.육종연도 %></dd><% } %>
     <dt><%= t('현재 보유') %></dt><dd><%= u.nick %> <small style="opacity:.7">(<%= t('클럽 확인') %>)</small></dd>
