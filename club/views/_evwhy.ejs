@@ -1,0 +1,24 @@
+<%# v37.5 프로필 숫자(전체)와 이벤트 순위 숫자(인정된 것만)가 다른 이유 — bk = ev.breakdown(), sy = 시작일 YYYY-MM-DD %>
+<% var md = sy ? sy.slice(5).replace('-', '.') : ''; %>
+<% function line(n, label) { if (n > 0) { %><li><span><%= label %></span><b><%= n %></b></li><% } } %>
+<div class="evwhy">
+  <div class="h"><b><%= t('게시물') %></b> <%= t('전체 {a} → 인정 {b}', { a: bk.P.total, b: bk.P.ok }) %></div>
+  <ul>
+    <% line(bk.P.before, t('이벤트 시작({d}) 전에 쓴 글', { d: md })); %>
+    <% line(bk.P.board, t('게시판 글 (점수 없음)')); %>
+    <% line(bk.P.nophoto, t('사진이 없는 글')); %>
+    <% line(bk.P.cap, t('하루 인정 개수를 넘은 글')); %>
+    <% line(bk.P.excluded, t('순위 제외 계정')); %>
+    <% line(bk.P.after, t('마감 뒤에 쓴 글')); %>
+  </ul>
+  <div class="h"><b><%= t('댓글') %></b> <%= t('전체 {a} → 인정 {b}', { a: bk.C.total, b: bk.C.ok }) %></div>
+  <ul>
+    <% line(bk.C.before, t('이벤트 시작({d}) 전에 쓴 댓글', { d: md })); %>
+    <% line(bk.C.short, t('{m}글자 미만 · 같은 글자만 되풀이', { m: bk.cmtMin })); %>
+    <% line(bk.C.samePost, t('같은 날 같은 게시물에 단 두 번째 댓글')); %>
+    <% line(bk.C.cap, t('하루 인정 개수를 넘은 댓글')); %>
+    <% line(bk.C.hiddenPost, t('숨겨진 게시물에 단 댓글')); %>
+    <% line(bk.C.excluded, t('순위 제외 계정')); %>
+    <% line(bk.C.after, t('마감 뒤에 쓴 댓글')); %>
+  </ul>
+</div>

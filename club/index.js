@@ -24,7 +24,7 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-28';  // v37.4 글쓰기 식물 선택 두 줄 · ＋새 식물 왼쪽 (v37.0 club-27 해외 로그인)
+const VERSION = 'club-29';  // v37.5 이벤트 「인정 내역」 · 프로필 이벤트 줄 (v37.4 club-28 식물 선택 두 줄)
 // (예전) const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----
@@ -922,6 +922,18 @@ function mountClub(app, deps) {
       hearts: (q('SELECT COUNT(*) n FROM likes l JOIN posts p ON p.id=l.post_id WHERE p.user_id=? AND l.user_id<>p.user_id AND p.deleted=0').get(u.id) || {}).n || 0,
     };
     withTiers([u]);
+    // v37.5 프로필 숫자(전체)와 이벤트 순위 숫자(인정된 것만)가 다른 이유를 바로 보이게
+    let evInfo = null;
+    try {
+      const evc = ev.cfg();
+      if (evc.on && evc.start) {
+        const est = ev.state();
+        if (est.phase !== 'soon') {
+          const row = est.rows.find((x) => x.userId === u.id) || null;
+          evInfo = { title: evc.title, row, startYmd: ev.kstYmd(evc.start), phase: est.phase, bk: own || req.isAdmin ? ev.breakdown(u.id) : null };
+        }
+      }
+    } catch (e) { evInfo = null; }
     const vis = own || req.isAdmin ? 'p.deleted=0' : VISIBLE;
     const diaries = q(`SELECT pt.tag_key key, t.label, COUNT(*) n, MIN(p.created_at) first_at, MAX(p.created_at) last_at, MAX(p.id) last_id
                        FROM posts p JOIN post_tags pt ON pt.post_id=p.id JOIN tags t ON t.key=pt.tag_key
@@ -935,7 +947,7 @@ function mountClub(app, deps) {
     const fol = followCounts(u.id);
     const iFollow = !!(req.user && !own && q('SELECT 1 FROM follows WHERE follower_id=? AND followee_id=?').get(req.user.id, u.id));
     const iBlock = !!(req.user && !own && isBlocked(req.user.id, u.id));
-    page(res, 'user', { u, own, plants, list, more, next, stats, TIERS, diaries, fol, iFollow, iBlock, nickLocked: nickNext > now(), nickNextDate: nickNext ? T.ymd(nickNext) : '',
+    page(res, 'user', { evInfo, tfE: tfOf(res.locals.t), u, own, plants, list, more, next, stats, TIERS, diaries, fol, iFollow, iBlock, nickLocked: nickNext > now(), nickNextDate: nickNext ? T.ymd(nickNext) : '',
       title: own ? '내 온실' : req.t('{nick}님의 온실', { nick: u.nick }), rawTitle: !own });
   });
 
@@ -2289,8 +2301,9 @@ self.addEventListener('fetch',e=>{
     const my = req.user ? ev.mine(st, req.user.id) : null;
     const show = st.rows.slice(0, Math.max(10, st.prizes.length));
     const meRow = my && my.me && my.me.rank > show.length ? my.me : null;
+    const bk = req.user && st.phase !== 'soon' ? ev.breakdown(req.user.id) : null;   // v37.5 내 「인정 내역」
     page(res, 'event', { st, my, show, meRow, groups: ev.groups(c.prizes), voidGroups: ev.groups(c.prizes.slice(0, c.voidN)), startYmd: ev.kstYmd(c.start), endYmd: ev.kstYmd(c.end),
-      tf: tfOf(res.locals.t), title: c.title, rawTitle: false });
+      tf: tfOf(res.locals.t), title: c.title, rawTitle: false, bk });
   });
   r.post('/api/admin/event', (req, res) => {
     if (!needAdmin(req, res)) return;

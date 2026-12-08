@@ -106,6 +106,48 @@ function makeEvent({ q, now }) {
     return rows.map((r, i) => ({ rank: i + 1, userId: r.userId, nick: nick.get(r.userId) || '', pts: r.pts, posts: r.posts, cmts: r.cmts, lastAt: r.lastAt }));
   }
 
+  // v37.5 (2026-12-08 사장님: 「프로필 숫자와 순위 숫자가 달라 — 데이터 연동이 안 되는 것 같아」)
+  //  → 연동 문제가 아니라 프로필은 「전체」, 순위는 「점수에 인정된 것」만 셈 · 한 사람의 전체 글·댓글이 왜 빠졌는지 이유별로 셈
+  //  compute() 와 똑같은 순서로 걸러서, ok 합계가 순위표 숫자와 같아야 함 (시험으로 확인)
+  //  posts 전체 = 프로필 「게시물」(숨김·삭제 아닌 글 · 게시판 글 포함) · cmts 전체 = 프로필 「댓글」(남의 글에 단 것)
+  function breakdown(userId) {
+    const c = cfg(), t1 = Math.min(c.end, now());
+    const P = { total: 0, ok: 0, before: 0, after: 0, board: 0, nophoto: 0, cap: 0, excluded: 0 };
+    const C = { total: 0, ok: 0, before: 0, after: 0, hiddenPost: 0, short: 0, cap: 0, samePost: 0, excluded: 0 };
+    if (!userId) return { P, C, cmtMin: c.cmtMin };
+    const u = q('SELECT id, blocked, staff FROM users WHERE id=?').get(userId);
+    const excl = !u || u.blocked === 1 || (u.staff && u.staff !== '') || (c.exclude || []).map(Number).includes(userId);
+    const posts = q(`SELECT p.id, p.created_at, p.board, EXISTS(SELECT 1 FROM photos ph WHERE ph.post_id=p.id) hasPh FROM posts p
+                     WHERE p.user_id=? AND p.hidden=0 AND p.deleted=0 ORDER BY p.created_at, p.id`).all(userId);
+    const cmts = q(`SELECT c.id, c.post_id, c.body, c.created_at, p.hidden ph FROM comments c JOIN posts p ON p.id=c.post_id
+                    WHERE c.user_id=? AND c.hidden=0 AND c.deleted=0 AND p.deleted=0 AND p.user_id<>c.user_id ORDER BY c.created_at, c.id`).all(userId);
+    const dp = new Map(), dc = new Map(), dpc = new Set();
+    for (const x of posts) {
+      P.total++;
+      if (!c.start || x.created_at < c.start) { P.before++; continue; }
+      if (x.created_at > t1) { P.after++; continue; }
+      if (x.board) { P.board++; continue; }
+      if (!x.hasPh) { P.nophoto++; continue; }
+      if (excl) { P.excluded++; continue; }
+      const d = dayNo(x.created_at), n = dp.get(d) || 0;
+      if (n >= c.postDay) { P.cap++; continue; }
+      dp.set(d, n + 1); P.ok++;
+    }
+    for (const x of cmts) {
+      C.total++;
+      if (!c.start || x.created_at < c.start) { C.before++; continue; }
+      if (x.created_at > t1) { C.after++; continue; }
+      if (x.ph) { C.hiddenPost++; continue; }
+      if (excl) { C.excluded++; continue; }
+      if (!goodComment(x.body, c.cmtMin)) { C.short++; continue; }
+      const d = dayNo(x.created_at), n = dc.get(d) || 0;
+      if (n >= c.cmtDay) { C.cap++; continue; }
+      const k = d + ':' + x.post_id; if (dpc.has(k)) { C.samePost++; continue; }
+      dc.set(d, n + 1); dpc.add(k); C.ok++;
+    }
+    return { P, C, cmtMin: c.cmtMin };
+  }
+
   // 상품 붙이기: 1등 점수가 minTop 미만이면 앞의 voidN 개 상품은 없음 → 1위부터 한 칸씩 내려 받음
   function award(rows, c) {
     const top = rows[0] ? rows[0].pts : 0;
@@ -155,7 +197,7 @@ function makeEvent({ q, now }) {
     return out;
   }
 
-  return { cfg, save, clearFinal, state, mine, groups, compute, award, goodComment, kstDayStart, kstYmd, DEFAULTS };
+  return { cfg, save, clearFinal, state, mine, groups, compute, award, goodComment, kstDayStart, kstYmd, DEFAULTS, breakdown };
 }
 
 module.exports = { makeEvent, goodComment, kstDayStart, kstYmd };

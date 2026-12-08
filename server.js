@@ -1299,7 +1299,7 @@ app.post('/join', async (req, res) => {
   }
 });
 
-// ---- 협의서 확인·서명 (승인 회원 전용, 서명 링크로만 접근) ----
+// ---- 계약서 확인·서명 (승인 회원 전용, 서명 링크로만 접근) · v37.6 「협의서」 → 「계약서」 ----
 function parseContractLink(req) {
   const d = String((req.method === 'POST' ? req.body.d : req.query.d) || '');
   const k = String((req.method === 'POST' ? req.body.k : req.query.k) || '');
@@ -1308,6 +1308,15 @@ function parseContractLink(req) {
   catch (e) { return null; }
 }
 
+// v37.6 (2026-12-08 사장님: 「방주 계약서 전문이야」) — 서명 화면에 전문(views/partials/agreement.ejs) · 서명란에 날짜·성함·연락처
+//  계약서 글을 고치면 AGREEMENT_VERSION 을 바꿈 → 시트 「계약서명」 칸에 어느 판에 서명했는지 남음
+const AGREEMENT_VERSION = '2026-12-08';
+function contractSigner(name, contact) {
+  const k = new Date(Date.now() + 9 * 3600 * 1000);
+  const c = contactOf(contact);
+  const shown = c.kind === 'email' ? c.value.replace(/^(.{2}).*(@.*)$/, '$1***$2') : c.kind === 'kr' ? c.value.replace(/^(\d{3})\d{3,4}(\d{4})$/, '$1-****-$2') : '';
+  return { date: `${k.getUTCFullYear()}년 ${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일`, name, contact: shown };
+}
 app.get('/contract', async (req, res) => {
   const link = parseContractLink(req);
   if (!link) return res.status(404).render('not_found', { id: 'CONTRACT' });
@@ -1315,10 +1324,10 @@ app.get('/contract', async (req, res) => {
     const row = await sheets.findContractPending(link.info.p);
     if (!row) return res.status(404).render('not_found', { id: 'CONTRACT' });
     if (row.already) return res.render('contract', { name: row.성함, dq: link.d, kq: link.k, done: 'already', error: null });
-    res.render('contract', { name: row.성함, dq: link.d, kq: link.k, done: false, error: null });
+    res.render('contract', { name: row.성함, dq: link.d, kq: link.k, done: false, error: null, signer: contractSigner(row.성함, row.연락처 || link.info.p) });
   } catch (e) {
     console.error(e);
-    res.status(500).render('contract', { name: link.info.n, dq: link.d, kq: link.k, done: false, error: korErr(e) });
+    res.status(500).render('contract', { name: link.info.n, dq: link.d, kq: link.k, done: false, error: korErr(e), signer: contractSigner(link.info.n, link.info.p) });
   }
 });
 
@@ -1327,7 +1336,7 @@ app.post('/contract', async (req, res) => {
   if (!link) return res.status(404).render('not_found', { id: 'CONTRACT' });
   try {
     const sig = String(req.body.signature || '');
-    if (req.body.agree !== 'on') throw new Error('협의서 동의에 체크해 주세요.');
+    if (req.body.agree !== 'on') throw new Error('계약서 동의에 체크해 주세요.');
     if (!sig.startsWith('data:image/png;base64,')) throw new Error('서명란에 서명해 주세요.');
     const row = await sheets.findContractPending(link.info.p);
     if (!row) return res.status(404).render('not_found', { id: 'CONTRACT' });
@@ -1339,13 +1348,13 @@ app.post('/contract', async (req, res) => {
     fs.writeFileSync(path.join(PHOTO_DIR, fname), Buffer.from(b64, 'base64'));
     const now = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
     const resale = String(req.body.resale || '').slice(0, 20);
-    await sheets.markContractSigned(row.sheetRow, photoUrl(req, fname), '서명 ' + now, resale);
-    messaging.sendAdminAlert(`[방주] 협의서 서명 완료 → 가입완료\n${row.성함} / ${link.info.p}\n재분양: ${resale || '미선택'}`).catch(() => {});
+    await sheets.markContractSigned(row.sheetRow, photoUrl(req, fname), '서명 ' + now + ' · 계약서 ' + AGREEMENT_VERSION + '판', resale);
+    messaging.sendAdminAlert(`[방주] 계약서 서명 완료 → 가입완료\n${row.성함} / ${link.info.p}\n재분양: ${resale || '미선택'}`).catch(() => {});
     setTimeout(() => { processWelcomes().catch(() => {}); }, 2000); // 곧바로 환영 문자
     res.render('contract', { name: row.성함, dq: link.d, kq: link.k, done: true, error: null });
   } catch (e) {
     console.error(e);
-    res.render('contract', { name: link.info.n, dq: link.d, kq: link.k, done: false, error: korErr(e) });
+    res.render('contract', { name: link.info.n, dq: link.d, kq: link.k, done: false, error: korErr(e), signer: contractSigner(link.info.n, link.info.p) });
   }
 });
 
@@ -1538,8 +1547,8 @@ setTimeout(processWelcomes, 3 * 60 * 1000);     // 서버 시작 3분 후 1회 (
 setInterval(processWelcomes, 5 * 60 * 1000);    // 이후 5분마다
 
 // =============================================================
-// 승인 → 협의서 서명 안내: 시트에서 상태를 '승인'으로 바꾸면
-// 5분 안에 협의서 확인·서명 링크가 문자로 발송됩니다. (L열에 기록)
+// 승인 → 계약서 서명 안내: 시트에서 상태를 '승인'으로 바꾸면
+// 5분 안에 계약서 확인·서명 링크가 문자로 발송됩니다. (L열에 기록)
 // 서명이 끝나면 상태가 '가입완료'로 바뀌고 환영 문자가 나갑니다.
 // =============================================================
 async function processContracts() {
@@ -1556,10 +1565,10 @@ async function processContracts() {
         const text =
           `[지양하월시아 · 방주 프로젝트]\n\n` +
           `${m.성함}님, 방주 멤버십 가입이 승인되었습니다.\n` +
-          `마지막 절차로 아래 링크에서 협의서를 확인하고 서명해 주시면 가입이 완료됩니다.\n\n` +
-          `▼ 협의서 확인·서명\n${url}\n\n` +
+          `마지막 절차로 아래 링크에서 계약서 전문을 확인하고 서명해 주시면 가입이 완료됩니다.\n\n` +
+          `▼ 계약서 확인·서명\n${url}\n\n` +
           `서명 완료 즉시 회원번호와 멤버십 카드를 보내드립니다.\n지양하월시아 드림`;
-        await messaging.sendText({ to: m.연락처, subject: '방주 협의서 서명 안내', text });
+        await messaging.sendText({ to: m.연락처, subject: '방주 계약서 서명 안내', text });
         const now = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
         await sheets.markContractRequested(m.sheetRow, '안내 ' + now);
       } catch (e) {

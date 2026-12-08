@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>방주 협의서 서명 | ARK PROJECT</title>
+  <title>방주 계약서 서명 | ARK PROJECT</title>
   <meta name="robots" content="noindex" />
   <link rel="stylesheet" href="/fonts/fonts.css" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;600&display=swap" media="print" onload="this.media='all'" />
@@ -30,8 +30,27 @@
     .alert.error { background:rgba(180,50,50,0.18); border:1px solid rgba(220,100,100,0.5); color:#ffd9d9; }
     .alert.ok { background:rgba(210,172,85,0.12); border:1px solid rgba(210,172,85,0.5); color:var(--gold2); }
     .alert.ok b { color:#fff; }
-    /* v34.7 (2026-12-07 사장님): 협의서 내용을 스크롤 상자 없이 다 펼쳐서 보이게 — 전문이 오면 views/partials/agreement.ejs 만 바꾸면 됨 */
+    /* v34.7 계약 내용은 스크롤 상자 없이 다 펼쳐서 · v37.6 전문은 views/partials/agreement.ejs */
     .cov { padding:14px 16px; background:rgba(255,255,255,0.04); border:1px solid rgba(210,172,85,0.3); border-radius:10px; font-size:12.5px; line-height:1.9; color:#F0E9D8; }
+    /* v37.6 계약서 전문 */
+    .agr { font-size:13.5px; line-height:1.85; color:#F0E9D8; }
+    .agr-title { text-align:center; padding:6px 0 14px; border-bottom:1px solid rgba(210,172,85,0.3); margin-bottom:6px; }
+    .agr-title .leaf { font-size:22px; }
+    .agr-title .t1 { font-size:13px; letter-spacing:2px; color:var(--gold2); margin-top:4px; }
+    .agr-title h2 { font-size:19px; margin:6px 0 4px; color:#fff; letter-spacing:1px; }
+    .agr-title .en { font-family:'Playfair Display',serif; font-style:italic; font-size:12.5px; color:var(--gold2); opacity:.85; }
+    .agr h3 { font-size:14.5px; color:var(--gold2); margin:20px 0 6px; font-weight:700; }
+    .agr h3.c, .agr p.c { text-align:center; letter-spacing:2px; }
+    .agr p { margin:0 0 10px; text-indent:0.6em; }
+    .agr p.c { text-indent:0; letter-spacing:0; }
+    .agr ol { margin:0 0 4px; padding-left:22px; }
+    .agr ol > li { margin:3px 0; padding-left:2px; }
+    .agr ul { list-style:none; margin:4px 0 2px; padding-left:6px; }
+    .agr ul li::before { content:'· '; color:var(--gold2); }
+    .agr .note { margin:12px 0; padding:11px 13px; border:1px solid rgba(210,172,85,0.45); background:rgba(210,172,85,0.08); border-radius:9px; font-size:13px; color:#fff; }
+    .agr .sigt { width:100%; border-collapse:collapse; margin:10px 0 4px; font-size:13px; }
+    .agr .sigt th { text-align:left; width:38%; padding:8px 10px; color:var(--gold2); font-weight:600; border-bottom:1px solid rgba(210,172,85,0.2); white-space:nowrap; }
+    .agr .sigt td { padding:8px 10px; border-bottom:1px solid rgba(210,172,85,0.2); color:#fff; }
     .backlink { text-align:center; margin-top:22px; font-size:12px; }
     .backlink a { color:var(--gold2); }
   </style>
@@ -41,15 +60,15 @@
     <div class="head">
       <div class="brand">Ark Project</div>
       <div class="by">By Jiyang</div>
-      <h1>방주 협의서 확인 · 서명</h1>
-      <div class="lead"><b style="color:#fff;"><%= name %></b>님의 멤버십 가입이 승인되었습니다.<br/>아래 협의서를 확인하고 서명해 주시면 가입이 완료됩니다.</div>
+      <h1>방주 계약서 확인 · 서명</h1>
+      <div class="lead"><b style="color:#fff;"><%= name %></b>님의 멤버십 가입이 승인되었습니다.<br/>아래 계약서 전문을 끝까지 읽고 서명해 주시면 가입이 완료됩니다.</div>
     </div>
 
     <% if (error) { %><div class="alert error">⚠️ <%= error %></div><% } %>
 
     <% if (done === 'already') { %>
     <div class="alert ok">
-      ✅ <b>이미 서명이 완료된 협의서입니다.</b><br/>
+      ✅ <b>이미 서명이 완료된 계약서입니다.</b><br/>
       가입이 완료되어 있으며, 궁금하신 점은 지양하월시아로 문의해 주세요.
     </div>
     <div class="backlink"><a href="/about">← 방주 프로젝트 소개</a></div>
@@ -78,7 +97,7 @@
         <label class="agree" style="cursor:pointer;"><input type="radio" name="resale" value="지양 판매지원 희망" checked />
           <span>재분양이 필요할 때 <b>지양하월시아의 판매 지원(위탁·중개)</b>을 받고 싶습니다.</span></label>
         <label class="agree" style="cursor:pointer;"><input type="radio" name="resale" value="단독 판매 우선" />
-          <span><b>단독 판매를 우선 고려</b>하겠습니다. (지양 우선 매수 기회 제공 원칙은 동일하게 적용됩니다)</span></label>
+          <span><b>단독 판매를 우선 고려</b>하겠습니다. (단체 내부 거래 우선 원칙 — 계약서 제7조 — 은 동일하게 적용됩니다)</span></label>
       </div>
 
       <div class="panel">
@@ -86,7 +105,7 @@
         <div class="agree">
           <input type="checkbox" name="agree" id="agree" />
           <label for="agree">
-            [필수] 위 협의서 요지를 확인하였고 이에 동의하며, 아래 서명은 본인(<%= name %>)이 직접 작성한 것임을 확인합니다.
+            [필수] 위 계약서 전문(제1조~제11조)을 모두 확인하였고 이에 동의하며, 아래 서명은 본인(<%= name %>)이 직접 작성한 것임을 확인합니다.
           </label>
         </div>
         <canvas id="sigPad"></canvas>

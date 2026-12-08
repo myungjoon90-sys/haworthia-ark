@@ -26,6 +26,13 @@
   <div><b><%= u.act.comments %></b><small><%= t('댓글') %></small></div>
   <div><b><%= stats.hearts %></b><small><%= t('받은 좋아요') %></small></div>
 </div>
+<% if (evInfo) { %><%# v37.5 위 숫자는 전체 · 이벤트 순위는 시작일부터 인정된 것만 %>
+<div class="evline">
+  <a href="<%= B %>/event">🏆 <%= tfE(evInfo.title) %> · <% if (evInfo.row) { %><b><%= t('{n}위', { n: evInfo.row.rank }) %> · <%= t('{n}점', { n: evInfo.row.pts }) %></b> — <%= t('인정 게시물 {a} · 댓글 {b}', { a: evInfo.row.posts, b: evInfo.row.cmts }) %><% } else { %><%= t('아직 점수 없음') %><% } %> →</a>
+  <small><%= t('위 숫자는 전체 활동이고, 이벤트 점수는 {d}부터 기준에 맞는 활동만 셉니다.', { d: evInfo.startYmd.slice(5).replace('-', '.') }) %></small>
+  <% if (evInfo.bk) { %><details><summary><%= own ? t('내 인정 내역 보기') : t('인정 내역 보기 (운영자)') %></summary><%- include('_evwhy', { bk: evInfo.bk, sy: evInfo.startYmd }) %></details><% } %>
+</div>
+<% } %>
 
 <% var tr = u.tier, nx = tr.next; %>
 <% if (u.op) { %><%# v36.0 운영 계정: 활동 등급·진행 막대는 숨기고, 작출자 연결이 있으면 🌱 브리더 소개만 %>

@@ -73,7 +73,7 @@
       <div class="brand">Ark Project</div>
       <div class="by">By Jiyang</div>
       <h1>방주 멤버십 가입 신청</h1>
-      <div class="lead">아래 가입 요건 중 <b style="color:#fff;"><%= need %>가지 이상</b>을 충족하시면 신청하실 수 있습니다.<br/>승인 → 협의서 서명 → 가입완료 순서로 진행됩니다.</div>
+      <div class="lead">아래 가입 요건 중 <b style="color:#fff;"><%= need %>가지 이상</b>을 충족하시면 신청하실 수 있습니다.<br/>승인 → 계약서 서명 → 가입완료 순서로 진행됩니다.</div>
     </div>
 
     <% if (error) { %><div class="alert error">⚠️ <%= error %></div><% } %>
@@ -89,7 +89,7 @@
     <div class="alert ok">
       ✅ <b>가입 승인 신청이 접수되었습니다.</b><br/>
       관리자가 요건을 확인한 뒤 승인되면, 입력하신 연락처로
-      <b>협의서 확인·서명 링크</b>를 보내드립니다. 서명까지 마치시면 가입이 완료됩니다.
+      <b>계약서 확인·서명 링크</b>를 보내드립니다. 서명까지 마치시면 가입이 완료됩니다.
     </div>
     <div class="backlink"><a href="/about">← 방주 프로젝트 소개로 돌아가기</a></div>
     <% } else { %>
@@ -166,7 +166,7 @@
           <input type="checkbox" name="agree" id="agree" />
           <label for="agree">
             [필수] 방주 프로젝트 규정(등록 개체만 보증, 무단 증식·위조 금지, 소유권 이전 절차, 개인정보 수집·이용)에 동의하며,
-            체크한 가입 요건이 사실임을 확인합니다. 승인 시 협의서 확인·서명 절차가 문자로 안내됩니다.
+            체크한 가입 요건이 사실임을 확인합니다. 승인 시 계약서 확인·서명 절차가 문자로 안내됩니다.
           </label>
         </div>
       </div>

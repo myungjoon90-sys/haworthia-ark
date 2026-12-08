@@ -27,6 +27,7 @@
     <span class="rk"><%= my.me ? t('{n}위', { n: my.me.rank }) : '—' %></span></div>
   <div class="bd"><span><b><%= my.me ? my.me.posts : 0 %></b><%= t('게시물 ×{n}점', { n: c.postPt }) %></span><span><b><%= my.me ? my.me.cmts : 0 %></b><%= t('댓글 ×{n}점', { n: c.cmtPt }) %></span>
     <span><b><%= my.inPrize ? '🎁' : '+' + my.need %></b><%= my.inPrize ? t('수상 순위') : t('{n}위 이내까지', { n: my.slots }) %></span></div>
+  <% if (typeof bk !== 'undefined' && bk) { %><details class="evwd"><summary><%= t('프로필 숫자와 왜 다른가요? — 내 인정 내역') %></summary><%- include('_evwhy', { bk: bk, sy: startYmd }) %></details><% } %>
   <% if (st.phase === 'live') { %><div class="gap"><%= my.inPrize ? t('현재 {p} 수상 순위입니다. 마감까지 순위를 유지해 주세요.', { p: P(my.me.prize) }) : (my.ps && my.cs ? t('게시물 {a}개와 댓글 {b}개를 더 작성하면 {n}위 이내에 들 수 있습니다.', { a: my.ps, b: my.cs, n: my.slots }) : my.ps ? t('게시물 {a}개를 더 작성하면 {n}위 이내에 들 수 있습니다.', { a: my.ps, n: my.slots }) : t('댓글 {b}개를 더 작성하면 {n}위 이내에 들 수 있습니다.', { b: my.cs, n: my.slots })) %></div><% } %>
 </div>
 <% } else if (!me) { %>
@@ -34,6 +35,7 @@
 <% } %>
 
 <div class="sec"><h2><%= st.phase === 'done' ? t('최종 순위') : t('현재 순위') %></h2><small><%= st.phase === 'done' ? t('마감 시각 기준') : t('1분마다 갱신') %></small></div>
+<p class="ev-note" style="margin-top:0"><%= t('게시물·댓글 수는 점수에 인정된 것만입니다 ({d}부터 · 아래 「점수 기준」). 프로필의 전체 숫자와 다를 수 있습니다.', { d: startYmd ? startYmd.slice(5).replace('-', '.') : '' }) %></p>
 <% if (!st.rows.length) { %>
 <div class="ev-list"><div class="r empty"><%= t('아직 점수가 없습니다. 첫 게시물을 등록해 주세요.') %></div></div>
 <% } else { %>
@@ -52,7 +54,9 @@
 
 <div class="ev-rule"><h3><%= t('점수 기준') %></h3>
   <div class="pt"><div><b><%= t('{n}점', { n: c.postPt }) %></b><span><%= t('게시물 1개') %></span></div><div><b><%= t('{n}점', { n: c.cmtPt }) %></b><span><%= t('다른 회원 게시물 댓글 1개') %></span></div></div>
-  <ul><li><%= t('사진이 있는 게시물만 하루 {n}개까지 인정됩니다', { n: c.postDay }) %></li>
+  <ul><% if (startYmd) { %><li><%= t('이벤트 시작일({d})부터 작성한 게시물·댓글만 인정됩니다', { d: startYmd.slice(5).replace('-', '.') }) %></li><% } %>
+    <li><%= t('사진이 있는 게시물만 하루 {n}개까지 인정됩니다', { n: c.postDay }) %></li>
+    <li><%= t('게시판 글은 게시물 점수에 들어가지 않습니다 (게시판 글에 단 댓글은 인정)') %></li>
     <li><%= t('댓글은 다른 회원 게시물에 {m}자 이상, 하루 {n}개까지 인정되며 같은 게시물은 하루 1개만 인정됩니다', { m: c.cmtMin, n: c.cmtDay }) %></li>
     <li><%= t('삭제된 게시물·댓글은 점수에서 제외됩니다') %></li>
     <li><%= t('동점이면 해당 점수에 먼저 도달한 회원이 앞 순위입니다') %></li></ul></div>

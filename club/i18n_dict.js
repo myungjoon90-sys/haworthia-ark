@@ -3080,5 +3080,115 @@ module.exports = {
   "Code sent. Please check your inbox (including spam).",
   "验证码已发送，请查看邮箱（包括垃圾邮件）。",
   "驗證碼已發送，請查看信箱（包括垃圾郵件）。"
+ ],
+ "전체 {a} → 인정 {b}": [
+  "Total {a} → counted {b}",
+  "全部 {a} → 计入 {b}",
+  "全部 {a} → 計入 {b}"
+ ],
+ "이벤트 시작({d}) 전에 쓴 글": [
+  "Posts before the event start ({d})",
+  "活动开始（{d}）前发布的帖子",
+  "活動開始（{d}）前發布的貼文"
+ ],
+ "게시판 글 (점수 없음)": [
+  "Board posts (no points)",
+  "论坛帖子（不计分）",
+  "討論區貼文（不計分）"
+ ],
+ "사진이 없는 글": [
+  "Posts without photos",
+  "没有照片的帖子",
+  "沒有照片的貼文"
+ ],
+ "하루 인정 개수를 넘은 글": [
+  "Posts over the daily limit",
+  "超过每日上限的帖子",
+  "超過每日上限的貼文"
+ ],
+ "순위 제외 계정": [
+  "Account excluded from ranking",
+  "不参与排名的账号",
+  "不參與排名的帳號"
+ ],
+ "마감 뒤에 쓴 글": [
+  "Posts after the deadline",
+  "截止后发布的帖子",
+  "截止後發布的貼文"
+ ],
+ "이벤트 시작({d}) 전에 쓴 댓글": [
+  "Comments before the event start ({d})",
+  "活动开始（{d}）前的评论",
+  "活動開始（{d}）前的留言"
+ ],
+ "{m}글자 미만 · 같은 글자만 되풀이": [
+  "Under {m} characters · one character repeated",
+  "少于 {m} 个字 · 重复同一个字",
+  "少於 {m} 個字 · 重複同一個字"
+ ],
+ "같은 날 같은 게시물에 단 두 번째 댓글": [
+  "2nd comment on the same post on the same day",
+  "同一天在同一帖子下的第二条评论",
+  "同一天在同一貼文下的第二則留言"
+ ],
+ "하루 인정 개수를 넘은 댓글": [
+  "Comments over the daily limit",
+  "超过每日上限的评论",
+  "超過每日上限的留言"
+ ],
+ "숨겨진 게시물에 단 댓글": [
+  "Comments on hidden posts",
+  "在已隐藏帖子下的评论",
+  "在已隱藏貼文下的留言"
+ ],
+ "마감 뒤에 쓴 댓글": [
+  "Comments after the deadline",
+  "截止后的评论",
+  "截止後的留言"
+ ],
+ "인정 게시물 {a} · 댓글 {b}": [
+  "Counted: {a} posts · {b} comments",
+  "计入帖子 {a} · 评论 {b}",
+  "計入貼文 {a} · 留言 {b}"
+ ],
+ "아직 점수 없음": [
+  "No points yet",
+  "暂无积分",
+  "尚無積分"
+ ],
+ "위 숫자는 전체 활동이고, 이벤트 점수는 {d}부터 기준에 맞는 활동만 셉니다.": [
+  "The numbers above are all-time activity; event points count only qualifying activity since {d}.",
+  "上面的数字是全部活动，活动积分只计算 {d} 起符合规则的活动。",
+  "上面的數字是全部活動，活動積分只計算 {d} 起符合規則的活動。"
+ ],
+ "내 인정 내역 보기": [
+  "See what counted for me",
+  "查看我的计入明细",
+  "查看我的計入明細"
+ ],
+ "인정 내역 보기 (운영자)": [
+  "See counted details (admin)",
+  "查看计入明细（管理员）",
+  "查看計入明細（管理員）"
+ ],
+ "프로필 숫자와 왜 다른가요? — 내 인정 내역": [
+  "Why does this differ from my profile? — what counted",
+  "为什么和个人主页的数字不同？— 我的计入明细",
+  "為什麼和個人頁面的數字不同？— 我的計入明細"
+ ],
+ "게시물·댓글 수는 점수에 인정된 것만입니다 ({d}부터 · 아래 「점수 기준」). 프로필의 전체 숫자와 다를 수 있습니다.": [
+  "Post and comment counts include only those that earned points (since {d} · see \"Scoring\" below). They may differ from the all-time numbers on profiles.",
+  "帖子·评论数只包括计入积分的部分（{d} 起 · 见下方「积分规则」），可能与个人主页的全部数字不同。",
+  "貼文·留言數只包括計入積分的部分（{d} 起 · 見下方「積分規則」），可能與個人頁面的全部數字不同。"
+ ],
+ "이벤트 시작일({d})부터 작성한 게시물·댓글만 인정됩니다": [
+  "Only posts and comments written from the start date ({d}) count",
+  "只计入活动开始日（{d}）起发布的帖子和评论",
+  "只計入活動開始日（{d}）起發布的貼文和留言"
+ ],
+ "게시판 글은 게시물 점수에 들어가지 않습니다 (게시판 글에 단 댓글은 인정)": [
+  "Board posts don't earn post points (comments on board posts do count)",
+  "论坛帖子不计入帖子积分（在论坛帖子下的评论计入）",
+  "討論區貼文不計入貼文積分（在討論區貼文下的留言計入）"
  ]
 };
