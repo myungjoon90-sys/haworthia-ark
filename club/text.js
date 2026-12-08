@@ -90,7 +90,12 @@ function normPhone(s) {
   if (d.startsWith('82')) d = '0' + d.slice(2);
   return /^01[016789]\d{7,8}$/.test(d) ? d : '';
 }
+// v37.0 이메일 가리기 (ab***@qq.com)
+function maskEmail(e) { const [a, d] = String(e || '').split('@'); if (!d) return ''; return a.slice(0, Math.min(2, a.length)) + '***@' + d; }
 function maskPhone(p) {
+  if (String(p || '').startsWith('em:')) return maskEmail(String(p).slice(3));
+  if (String(p || '').startsWith('line:')) return 'LINE';
+  if (String(p || '').startsWith('gg:')) return 'Google';
   if (String(p || '').startsWith('+')) { const s = String(p); return s.slice(0, Math.min(5, s.length - 4)) + '-****-' + s.slice(-4); }
   const d = digits(p);
   if (d.length < 8) return d;
@@ -242,4 +247,4 @@ function cleanRich(input, maxLen) {
   return { html, text };
 }
 
-module.exports = { cleanRich, tagKey, tagWord, parseTags, hashSpans, setKnown, renderBody, esc, digits, normPhone, maskPhone, maskName, checkNick, timeAgo, ymd, nearlySame };
+module.exports = { maskEmail, cleanRich, tagKey, tagWord, parseTags, hashSpans, setKnown, renderBody, esc, digits, normPhone, maskPhone, maskName, checkNick, timeAgo, ymd, nearlySame };

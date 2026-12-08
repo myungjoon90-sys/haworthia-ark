@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>제출 승인 | ARK PROJECT</title>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/fonts/fonts.css" />
   <style>
     :root { --gold:#D4AF37; --gold-soft:#E8D9A0; --line:rgba(212,175,55,0.22); }
     * { box-sizing:border-box; margin:0; padding:0; }
@@ -28,6 +28,20 @@
     .s .acts .go { background:linear-gradient(180deg,#E6C75A,#D4AF37); color:#10220f; font-weight:700; }
     .empty { text-align:center; padding:36px 0; font-size:13.5px; color:var(--gold-soft); opacity:0.8; }
     .wrap { max-width:1100px !important; margin:0 auto; }
+    /* v36.4 목록에서 못 찾은 제출 검토 */
+    .flash { margin-bottom:14px; padding:12px 15px; border-radius:10px; font-size:13.5px; background:rgba(123,201,143,0.14); border:1px solid rgba(123,201,143,0.5); }
+    .rv { margin-bottom:22px; padding:14px 15px; border-radius:12px; background:rgba(230,140,60,0.08); border:1px solid rgba(230,160,80,0.5); }
+    .rv .qh { color:#FFD6A8; }
+    .rv .s { background:rgba(0,0,0,0.28); }
+    .rv .sug { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .rv .sug form { display:inline; }
+    .rv .sug button { font-size:12px; padding:7px 11px; border-radius:8px; border:1px solid rgba(212,175,55,0.5); background:rgba(212,175,55,0.08); color:#FBF8F0; cursor:pointer; font-family:inherit; text-align:left; line-height:1.5; }
+    .rv .sug button.best { background:linear-gradient(180deg,#E6C75A,#D4AF37); color:#10220f; font-weight:700; border:0; }
+    .rv .sug button small { opacity:.75; }
+    .rv .dis { font-size:11.5px; padding:6px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.25); background:none; color:#ddd; cursor:pointer; font-family:inherit; }
+    .rv .man { display:flex; gap:6px; align-items:center; margin-top:8px; font-size:11.5px; opacity:.9; }
+    .rv .man input { width:140px; padding:6px 8px; border-radius:7px; border:1px solid var(--line); background:rgba(255,255,255,0.06); color:#fff; font-family:inherit; }
+    .s .vn { font-size:12px; color:#fff; opacity:.85; margin-left:6px; font-weight:400; }
   </style>
 </head>
 <body>
@@ -40,6 +54,40 @@
     </div>
 
     <% if (error) { %><div class="err">⚠️ <%= error %></div><% } %>
+    <% if (typeof flash !== 'undefined' && flash) { %><div class="flash"><%= flash %></div><% } %>
+    <%# v36.4 (2026-12-08 사장님: 「불일치 뜬 사람들은… 일단 업로드 되고 검토하는 것으로」) — 목록에서 바로 못 찾은 제출 %>
+    <% if (typeof unmatched !== 'undefined' && unmatched.length) { var autoN = unmatched.filter(function (u) { return u.auto && !u.auto.taken; }).length; %>
+    <div class="rv">
+      <div class="qh">🔎 목록에서 바로 못 찾은 제출 — 검토 <b><%= unmatched.length %></b>건</div>
+      <div class="qd">손님이 적은 넘버·품종명이 시트 줄과 바로 맞지 않은 것입니다. 사진의 라벨을 보고 맞는 줄을 눌러 연결하면 아래 승인 목록으로 올라갑니다.<br/>
+        <b>노란 버튼</b> = 라벨 번호(A열 No · 로얄은 행 번호)와 품종명이 맞아 자동으로 찾은 줄입니다. 시트 D열 넘버가 복사돼 있거나 전각 글자(ＯＣ)라 예전엔 못 찾던 것들입니다.</div>
+      <% if (autoN > 1) { %><form method="post" action="/admin/submissions/link-auto" style="margin:4px 0 10px"><button type="submit" class="qbtn">노란 버튼 <%= autoN %>건 한꺼번에 연결</button></form><% } %>
+      <% unmatched.forEach(function (u) { %>
+      <div class="s">
+        <div class="thumb"><% if (u.사진) { %><a href="<%= u.사진 %>" target="_blank"><img src="<%= u.사진 %>" alt="" /></a><% } %></div>
+        <div style="flex:1;min-width:220px">
+          <div class="num"><%= u.입력넘버 %><span class="vn"><%= u.품종명 %></span></div>
+          <div class="meta"><%= u.성함 %> · <%= u.연락처 %> · <%= u.제출일시 %><% if (!u.사진) { %> · 사진은 받은 문자의 링크로 확인<% } %></div>
+          <div class="sug">
+            <% if (u.auto) { %>
+            <form method="post" action="/admin/submissions/link"><input type="hidden" name="logRow" value="<%= u.logRow %>"><input type="hidden" name="tab" value="<%= u.auto.tab %>"><input type="hidden" name="row" value="<%= u.auto.rowNumber %>">
+              <button class="best" type="submit"<%= u.auto.taken ? ' disabled title="이미 다른 분 등록이 있는 줄"' : '' %>>→ <%= u.auto.code %> <%= u.auto.name %><br/><small><%= u.auto.number %> · <%= u.auto.tab %> <%= u.auto.rowNumber %>행<%= u.auto.taken ? ' · 다른 분 등록이 이미 있음' : (u.auto.same ? ' · 같은 분이 이미 등록함' : '') %></small></button></form>
+            <% } %>
+            <% (u.suggestions || []).forEach(function (g) { %>
+            <form method="post" action="/admin/submissions/link"><input type="hidden" name="logRow" value="<%= u.logRow %>"><input type="hidden" name="tab" value="<%= g.tab %>"><input type="hidden" name="row" value="<%= g.rowNumber %>">
+              <button type="submit"<%= g.taken ? ' disabled' : '' %>><%= g.code || (g.rowNumber + '행') %> <%= g.name %><br/><small><%= g.why %> · <%= g.tab %> <%= g.rowNumber %>행<%= g.taken ? ' · 다른 분 등록이 이미 있음' : (g.same ? ' · 같은 분이 이미 등록함' : '') %></small></button></form>
+            <% }); %>
+            <form method="post" action="/admin/submissions/dismiss" onsubmit="return confirm('연결하지 않고 검토 목록에서 뺄까요? (제출로그에는 남습니다)')"><input type="hidden" name="logRow" value="<%= u.logRow %>"><button class="dis" type="submit">연결 안 함 (빼기)</button></form>
+          </div>
+          <form class="man" method="post" action="/admin/submissions/link-code">
+            <input type="hidden" name="logRow" value="<%= u.logRow %>">직접: <input name="code" placeholder="예: G0160 · RG0514" autocomplete="off"><button class="dis" type="submit">이 번호 줄에 연결</button>
+          </form>
+        </div>
+        <div class="acts"><% if (u.사진) { %><a class="photo" href="<%= u.사진 %>" target="_blank">사진 크게 보기</a><% } %></div>
+      </div>
+      <% }); %>
+    </div>
+    <% } %>
 
     <% if (typeof q !== 'undefined' && q && (q.royal.length || q.joinN)) { %>
     <div class="qbox">
@@ -66,7 +114,7 @@
     <div class="s">
       <div class="thumb"><% if (x.사진) { %><a href="<%= x.사진 %>" target="_blank"><img src="<%= x.사진 %>" alt="" /></a><% } %></div>
       <div>
-        <div class="num"><%= x.넘버 %><span class="tab"><%= x.탭 %></span></div>
+        <div class="num"><%= x.넘버 %><% if (x.품종) { %><span class="vn"><%= x.품종 %></span><% } %><span class="tab"><%= x.탭 %> <%= x.행 %>행</span></div>
         <div class="meta"><%= x.제출자명 %> · <%= x.연락처 %> · <%= x.제출일 %></div>
       </div>
       <div class="acts">

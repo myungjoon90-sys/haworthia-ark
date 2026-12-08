@@ -4,14 +4,38 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>대시보드 | ARK PROJECT</title>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/fonts/fonts.css" />
   <style>
     :root { --gold:#D4AF37; --gold-soft:#E8D9A0; --line:rgba(212,175,55,0.22); }
     * { box-sizing:border-box; margin:0; padding:0; }
     body { font-family:'Malgun Gothic','맑은 고딕','Apple SD Gothic Neo',sans-serif; background:linear-gradient(160deg,#1A3620,#0E1F12); color:#FBF8F0; min-height:100vh; padding:26px 14px 60px; }
     h1 { font-size:19px; font-weight:600; margin-bottom:16px; }
     .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:12px; margin-bottom:22px; }
-    .stat { background:rgba(0,0,0,0.24); border:1px solid var(--line); border-radius:12px; padding:18px; }
+    .stat { background:rgba(0,0,0,0.24); border:1px solid var(--line); border-radius:12px; padding:18px; display:block; color:inherit; text-decoration:none; position:relative; transition:border-color .15s, background .15s; }
+    a.stat:hover { border-color:var(--gold); background:rgba(212,175,55,0.07); }
+    a.stat.on { border-color:var(--gold); background:rgba(212,175,55,0.12); box-shadow:0 0 0 1px var(--gold) inset; }
+    a.stat .more { position:absolute; top:16px; right:16px; font-size:11.5px; color:var(--gold); opacity:.75; }
+    a.stat .k { padding-right:54px; }
+    a.stat.on .more { opacity:1; }
+    /* v37.1 숫자를 누르면 아래에 내역 */
+    .list { margin:4px 0 22px; background:rgba(0,0,0,0.24); border:1px solid var(--gold); border-radius:12px; padding:16px; scroll-margin-top:12px; }
+    .list h2 { font-size:15.5px; font-weight:700; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-bottom:10px; }
+    .list h2 .n { color:var(--gold); }
+    .list h2 a { font-size:12px; font-weight:400; color:var(--gold-soft); margin-left:auto; }
+    .list .go { display:inline-block; margin:0 0 12px; font-size:13px; padding:8px 14px; border-radius:9px; background:linear-gradient(180deg,#E6C75A,#D2AC55); color:#10220f; font-weight:700; text-decoration:none; }
+    .tbl { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+    table { width:100%; border-collapse:collapse; font-size:13px; min-width:640px; }
+    th { text-align:left; font-weight:600; color:var(--gold-soft); font-size:12px; padding:8px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+    td { padding:8px 8px; border-bottom:1px solid rgba(212,175,55,0.1); vertical-align:top; line-height:1.5; }
+    td.nw { white-space:nowrap; }
+    td .sub { display:block; font-size:11.5px; color:var(--gold-soft); opacity:.75; }
+    td a { color:var(--gold); }
+    .tag { display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; border:1px solid var(--line); color:var(--gold-soft); white-space:nowrap; }
+    .tag.bad { border-color:rgba(220,100,100,0.6); color:#F2C6C6; }
+    .tag.ok { border-color:rgba(120,200,140,0.5); color:#BFE8C8; }
+    .empty { font-size:13px; color:var(--gold-soft); opacity:.8; padding:10px 2px; }
+    a.gpill { text-decoration:none; }
+    a.gpill:hover, a.gpill.on { border-color:var(--gold); background:rgba(212,175,55,0.15); }
     .stat .k { font-size:12px; color:var(--gold-soft); margin-bottom:8px; }
     .stat .v { font-size:30px; font-weight:700; color:#fff; }
     .stat.alert .v { color:#F2C6C6; }
@@ -30,17 +54,86 @@
     <h1>📊 대시보드</h1>
     <% if (error) { %><div class="err">⚠️ <%= error %></div><% } %>
     <% if (stats) { %>
+    <%
+      // 같은 칸을 다시 누르면 닫힘
+      function href(k, gg) { return (show === k && (gg || '') === (g || '')) ? '/admin/dashboard' : '/admin/dashboard?show=' + k + (gg ? '&g=' + encodeURIComponent(gg) : '') + '#list'; }
+      function ph(v) { var d = String(v || '').replace(/[^0-9]/g, ''); if (String(v || '').indexOf('@') > 0) return String(v); if (/^1\d{9}$/.test(d)) d = '0' + d; return /^01\d{8,9}$/.test(d) ? d.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3') : String(v || ''); }
+      function stTag(t) { t = String(t || ''); return /확인 필요|불일치|중복/.test(t) ? 'bad' : /완료|인증|일치|승인/.test(t) ? 'ok' : ''; }
+      var TITLE = { reg: '총 정품 등록 (손님 제출)', week: '최근 7일 제출', wait: '관리자 확인 대기 (불일치·중복)', join: '멤버십 심사 대기', transfer: '소유권 이전 기록' };
+    %>
     <div class="grid">
-      <div class="stat gold"><div class="k">총 정품 등록 (손님 제출)</div><div class="v"><%= stats.총등록 %></div>
-        <div class="gline"><% Object.keys(stats.등급별등록).forEach(function (k) { %><span class="gpill"><%= k %><b><%= stats.등급별등록[k] %></b></span><% }); %></div>
-      </div>
-      <div class="stat"><div class="k">최근 7일 제출</div><div class="v"><%= stats.최근7일제출 %></div></div>
-      <div class="stat alert"><div class="k">관리자 확인 대기 (불일치·중복)</div><div class="v"><%= stats.확인대기 %></div><div class="hint"><a class="q" href="/admin/history">이력 탭에서 처리 →</a></div></div>
-      <div class="stat alert"><div class="k">멤버십 심사 대기</div><div class="v"><%= stats.가입심사대기 %></div><div class="hint"><a class="q" href="/admin/members">회원 탭에서 확인 →</a></div></div>
-      <div class="stat"><div class="k">소유권 이전 누적</div><div class="v"><%= stats.이전기록수 %></div></div>
+      <a class="stat gold<%= show === 'reg' && !g ? ' on' : '' %>" href="<%= href('reg') %>"><span class="more"><%= show === 'reg' && !g ? '닫기 ▲' : '내역 ▼' %></span><div class="k">총 정품 등록 (손님 제출)</div><div class="v"><%= stats.총등록 %></div>
+        <div class="gline"><% Object.keys(stats.등급별등록).forEach(function (k) { %><span class="gpill<%= show === 'reg' && g === k ? ' on' : '' %>" data-href="<%= href('reg', k) %>" role="link" tabindex="0"><%= k %><b><%= stats.등급별등록[k] %></b></span><% }); %></div>
+      </a>
+      <a class="stat<%= show === 'week' ? ' on' : '' %>" href="<%= href('week') %>"><span class="more"><%= show === 'week' ? '닫기 ▲' : '내역 ▼' %></span><div class="k">최근 7일 제출</div><div class="v"><%= stats.최근7일제출 %></div></a>
+      <a class="stat alert<%= show === 'wait' ? ' on' : '' %>" href="<%= href('wait') %>"><span class="more"><%= show === 'wait' ? '닫기 ▲' : '내역 ▼' %></span><div class="k">관리자 확인 대기 (불일치·중복)</div><div class="v"><%= stats.확인대기 %></div></a>
+      <a class="stat alert<%= show === 'join' ? ' on' : '' %>" href="<%= href('join') %>"><span class="more"><%= show === 'join' ? '닫기 ▲' : '내역 ▼' %></span><div class="k">멤버십 심사 대기</div><div class="v"><%= stats.가입심사대기 %></div></a>
+      <a class="stat<%= show === 'transfer' ? ' on' : '' %>" href="<%= href('transfer') %>"><span class="more"><%= show === 'transfer' ? '닫기 ▲' : '내역 ▼' %></span><div class="k">소유권 이전 누적</div><div class="v"><%= stats.이전기록수 %></div></a>
     </div>
-    <div class="hint">숫자는 구글 시트 실시간 기준입니다 (45초 캐시). 시트 백업은 매일 자동으로 서버 저장소에 보관됩니다 (최근 14일치 유지).</div>
+
+    <% if (show) { %>
+    <div class="list" id="list">
+      <h2>📋 <%= TITLE[show] %><%= g ? ' · ' + g : '' %> <span class="n"><%= list ? list.rows.length : '' %>건</span><a href="/admin/dashboard">닫기 ✕</a></h2>
+      <% if (listErr) { %><div class="err">⚠️ <%= listErr %></div>
+      <% } else if (list) { %>
+        <% if (show === 'wait') { %><a class="go" href="/admin/submissions">✔ 「손님 → 제출승인」에서 검토·연결하기 →</a><% } %>
+        <% if (show === 'join') { %><a class="go" href="/admin/members">👥 회원 탭에서 승인하기 →</a><% } %>
+        <% if (!list.rows.length) { %><div class="empty">내역이 없습니다.</div>
+        <% } else if (show === 'reg') { %>
+        <div class="tbl"><table>
+          <tr><th>등급</th><th>넘버 · 품종</th><th>손님</th><th>등록일</th><th>상태</th><th>시트 줄</th></tr>
+          <% list.rows.forEach(function (r) { %><tr>
+            <td class="nw"><%= r.등급 %></td>
+            <td><% if (r.넘버) { %><a href="/verify?n=<%= encodeURIComponent(r.넘버) %>" target="_blank"><%= r.넘버 %></a><% } else { %>—<% } %><span class="sub"><%= r.품종 %></span></td>
+            <td class="nw"><%= r.성함 %><span class="sub"><%= ph(r.연락처) %></span></td>
+            <td class="nw"><%= r.날짜 %></td>
+            <td><span class="tag <%= stTag(r.상태) %>"><%= r.상태 || '—' %></span></td>
+            <td class="nw"><%= r.행 %>행</td>
+          </tr><% }); %>
+        </table></div>
+        <% } else if (show === 'week' || show === 'wait') { %>
+        <div class="tbl"><table>
+          <tr><th>제출 시각</th><th>적은 넘버 · 품종</th><th>손님</th><th>대조</th><th>처리 상태</th><th>사진</th></tr>
+          <% list.rows.forEach(function (r) { %><tr>
+            <td class="nw"><%= r.날짜 %></td>
+            <td><%= r.넘버 %><span class="sub"><%= r.품종 %></span></td>
+            <td class="nw"><%= r.성함 %><span class="sub"><%= ph(r.연락처) %></span></td>
+            <td><span class="tag <%= stTag(r.일치) %>"><%= r.일치 %></span></td>
+            <td><span class="tag <%= stTag(r.상태) %>"><%= r.상태 %></span></td>
+            <td class="nw"><% if (r.사진) { %><a href="<%= r.사진 %>" target="_blank">보기</a><% } else { %>—<% } %></td>
+          </tr><% }); %>
+        </table></div>
+        <% } else if (show === 'join') { %>
+        <div class="tbl"><table>
+          <tr><th>신청 시각</th><th>성함 · 닉네임</th><th>연락처</th><th>충족 요건</th><th>넘버 자동확인</th><th>상태</th></tr>
+          <% list.rows.forEach(function (r) { %><tr>
+            <td class="nw"><%= r.날짜 %></td>
+            <td class="nw"><%= r.성함 %><span class="sub"><%= r.닉네임 %></span></td>
+            <td class="nw"><%= ph(r.연락처) %></td>
+            <td><%= r.요건 %></td>
+            <td><%= r.자동확인 || '—' %></td>
+            <td><span class="tag"><%= r.상태 %></span></td>
+          </tr><% }); %>
+        </table></div>
+        <% } else if (show === 'transfer') { %>
+        <div class="tbl"><table>
+          <tr><% (list.head || []).forEach(function (h) { %><th><%= h %></th><% }); %></tr>
+          <% list.rows.forEach(function (r) { %><tr><% (list.head || r.cells).forEach(function (h, i) { %><td><%= r.cells[i] || '' %></td><% }); %></tr><% }); %>
+        </table></div>
+        <% } %>
+      <% } %>
+    </div>
     <% } %>
+    <div class="hint">숫자를 누르면 아래에 내역이 열립니다 (다시 누르면 닫힘 · 등급 칸을 누르면 그 등급만). 숫자는 구글 시트 실시간 기준입니다 (45초 캐시). 시트 백업은 매일 자동으로 서버 저장소에 보관됩니다 (최근 14일치 유지).</div>
+    <% } %>
+    <script>
+    // 등급 칸(녹박·적박·골드·로얄)은 큰 칸 안에 있어서 따로 눌리게
+    document.querySelectorAll('.gpill[data-href]').forEach(function (el) {
+      function go(e) { e.preventDefault(); e.stopPropagation(); location.href = el.getAttribute('data-href'); }
+      el.addEventListener('click', go);
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(e); });
+    });
+    </script>
   </div>
 </body>
 </html>

@@ -100,4 +100,10 @@ const SMS_TEXT = {
   intl: '[Haworthia Club] Code {code} (valid 5 min)',
 };
 
-module.exports = { DICT, LANGS, CODES, fromAcceptLanguage, makeT, timeAgo, COUNTRIES, DEF_COUNTRY, SMS_TEXT };
+// v37.0 이메일 인증 (중국 본토 손님 — QQ·163 메일함에서도 알아보기 쉽게 4개 언어를 한 통에)
+const MAIL_TEXT = {
+  subject: '[Haworthia Club] 인증번호 · Code · 验证码 {code}',
+  body: '하월시아 클럽 인증번호: {code}\n5분 안에 입력해 주세요.\n\nHaworthia Club verification code: {code}\nPlease enter it within 5 minutes.\n\nHaworthia 俱乐部验证码：{code}\n请在 5 分钟内输入。\n\nHaworthia 俱樂部驗證碼：{code}\n請在 5 分鐘內輸入。\n\n— 지양하월시아 (Jiyang Haworthia)\n본인이 요청하지 않았다면 이 메일은 무시해 주세요. · If you did not request this, please ignore this email. · 如非本人操作，请忽略此邮件。',
+};
+
+module.exports = { DICT, LANGS, CODES, fromAcceptLanguage, makeT, timeAgo, COUNTRIES, DEF_COUNTRY, SMS_TEXT, MAIL_TEXT };

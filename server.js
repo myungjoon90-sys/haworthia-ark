@@ -442,14 +442,78 @@ function sheetQueueView(req) {
     flashed: String(req.query.f || ''),
   };
 }
+// v36.4 예전 제출로그 줄에는 사진 칸이 없음 → 제출 시각 근처(±2분)에 올라온 사진 파일을 찾아 붙여 줌 (예전 시각은 영국 시각)
+function photoNearStamp(req, stamp) {
+  const m = String(stamp || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D+?(?:(오전|오후)\s*)?(\d{1,2}):(\d{2})/);
+  if (!m) return '';
+  let h = parseInt(m[5], 10); if (m[4] === '오후' && h < 12) h += 12; if (m[4] === '오전' && h === 12) h = 0;
+  const base = Date.UTC(+m[1], +m[2] - 1, +m[3], h, +m[6]);
+  let files = []; try { files = fs.readdirSync(PHOTO_DIR).filter((f) => /^photo_\d{13}\.\w+$/.test(f)); } catch (e) { return ''; }
+  let best = '', bd = 2 * 60 * 1000;
+  for (const t0 of [base, base - 9 * 3600 * 1000]) for (const f of files) { const t = parseInt(f.slice(6, 19), 10); const d = Math.abs(t - (t0 + 30 * 1000)); if (d < bd) { bd = d; best = f; } }
+  return best ? photoUrl(req, best) : '';
+}
 app.get('/admin/submissions', requireLogin, async (req, res) => {
+  let unmatched = [];
+  try { unmatched = await sheets.listUnmatchedSubmissions(); unmatched.forEach((u) => { if (!u.사진) u.사진 = photoNearStamp(req, u.제출일시); }); } catch (e) { console.warn('[검토 목록] 제출로그 읽기 실패:', e.message); }
+  const flash = String(req.query.m || '').slice(0, 200);
   try {
     const subs = await sheets.listPendingSubmissions();
-    res.render('submissions', { subs, grades: Object.keys(sheets.GRADE_TABS), error: null, q: sheetQueueView(req) });
+    res.render('submissions', { subs, unmatched, flash, grades: Object.keys(sheets.GRADE_TABS), error: null, q: sheetQueueView(req) });
   } catch (err) {
     console.error(err);
-    res.render('submissions', { subs: [], grades: Object.keys(sheets.GRADE_TABS), error: korErr(err), q: sheetQueueView(req) });
+    res.render('submissions', { subs: [], unmatched, flash, grades: Object.keys(sheets.GRADE_TABS), error: korErr(err), q: sheetQueueView(req) });
   }
+});
+// v36.4 (사장님: 「불일치 뜬 사람들은… 내가 실수한 걸 수도 있으니까 일단 업로드 되고 검토하는 것으로」)
+//  목록에서 못 찾은 제출을 운영자가 시트 줄에 연결 → 그 줄이 「확인대기」가 되어 아래 승인 목록으로 감
+async function linkLoggedSubmission(req, logRow, tab, rowNumber) {
+  const log = (await sheets.listSubmissionLog()).find((e) => e.logRow === logRow);
+  if (!log) throw new Error('제출로그에서 그 줄을 찾지 못했습니다. 새로고침해 주세요.');
+  if (!/확인 필요/.test(log.처리상태)) throw new Error('이미 처리한 제출입니다.');
+  const row = await sheets.labelRowAt(tab, rowNumber);
+  if (!row) throw new Error('골드·로얄 탭에서 그 줄을 찾지 못했습니다.');
+  const pk = (x) => String(x || '').replace(/[^0-9]/g, '').replace(/^0+/, '');
+  if ((row.제출자명 || row.제출자연락처) && pk(row.제출자연락처) !== pk(log.연락처)) throw new Error(`그 줄(${row.code || row._rowNumber + '행'})에는 이미 다른 분(${row.제출자명 || '이름 없음'})의 등록이 있습니다. 소유권을 먼저 확인해 주세요.`);
+  const photo = log.사진 || photoNearStamp(req, log.제출일시);
+  await sheets.updateRoyalRow(row._sheet, row._rowNumber, { 제출자명: log.성함, 제출자연락처: log.연락처, 제출일: log.제출일시, 등록상태: '제출완료(확인대기)', 제출사진: photo });
+  await sheets.markSubmissionLog(log.logRow, log.stCol, `운영자 연결 → ${row.code || ''} ${row.넘버 || ''} (${row._sheet} ${row._rowNumber}행)`.trim());
+  return row;
+}
+app.post('/admin/submissions/link', requireLogin, async (req, res) => {
+  try {
+    const row = await linkLoggedSubmission(req, parseInt(req.body.logRow, 10), String(req.body.tab || ''), parseInt(req.body.row, 10));
+    res.redirect('/admin/submissions?m=' + encodeURIComponent(`✅ ${row.code || row.넘버} 줄에 연결했습니다 — 아래 승인 목록에 올라갔습니다.`));
+  } catch (e) { res.redirect('/admin/submissions?m=' + encodeURIComponent('⚠️ ' + korErr(e))); }
+});
+app.post('/admin/submissions/link-code', requireLogin, async (req, res) => {
+  try {
+    const code = String(req.body.code || '').normalize('NFKC').toUpperCase().replace(/[\s\-_.]/g, '');
+    const m = /^(RG|G)(\d{1,5})$/.exec(code);
+    if (!m) throw new Error('G0160 · RG0514 처럼 G·RG 번호로 적어 주세요.');
+    const r = await sheets.lookupLabel(m[1] + String(parseInt(m[2], 10)).padStart(4, '0'), '');
+    if (!r || !r.ok) throw new Error(`시트에서 ${code} 줄을 찾지 못했습니다.`);
+    const row = await linkLoggedSubmission(req, parseInt(req.body.logRow, 10), r.row._sheet, r.row._rowNumber);
+    res.redirect('/admin/submissions?m=' + encodeURIComponent(`✅ ${row.code || row.넘버} 줄에 연결했습니다 — 아래 승인 목록에 올라갔습니다.`));
+  } catch (e) { res.redirect('/admin/submissions?m=' + encodeURIComponent('⚠️ ' + korErr(e))); }
+});
+app.post('/admin/submissions/link-auto', requireLogin, async (req, res) => {
+  let n = 0; const fails = [];
+  try {
+    for (const u of await sheets.listUnmatchedSubmissions()) {
+      if (!u.auto || u.auto.taken) continue;
+      try { await linkLoggedSubmission(req, u.logRow, u.auto.tab, u.auto.rowNumber); n++; } catch (e) { fails.push(u.입력넘버); }
+    }
+    res.redirect('/admin/submissions?m=' + encodeURIComponent(`✅ ${n}건 연결했습니다` + (fails.length ? ` · 못 한 것: ${fails.join(', ')}` : '')));
+  } catch (e) { res.redirect('/admin/submissions?m=' + encodeURIComponent('⚠️ ' + korErr(e))); }
+});
+app.post('/admin/submissions/dismiss', requireLogin, async (req, res) => {
+  try {
+    const log = (await sheets.listSubmissionLog()).find((e) => e.logRow === parseInt(req.body.logRow, 10));
+    if (!log) throw new Error('제출로그에서 그 줄을 찾지 못했습니다.');
+    await sheets.markSubmissionLog(log.logRow, log.stCol, '운영자 확인 완료 (연결 안 함)');
+    res.redirect('/admin/submissions?m=' + encodeURIComponent('검토 목록에서 뺐습니다.'));
+  } catch (e) { res.redirect('/admin/submissions?m=' + encodeURIComponent('⚠️ ' + korErr(e))); }
 });
 
 app.post('/admin/new', requireLogin, upload.single('photo'), async (req, res) => {
@@ -591,13 +655,22 @@ app.post('/admin/settings', requireLogin, async (req, res) => {
 });
 
 // ---- 대시보드 ----
+// v37.1 (2026-12-08 사장님: 「대시보드에 숫자를 누르면 바로 내역을 볼 수 있게」) — 숫자 칸을 누르면 아래에 내역 (?show=reg|week|wait|join|transfer · 등급은 &g=골드)
+const DASH_KINDS = ['reg', 'week', 'wait', 'join', 'transfer'];
 app.get('/admin/dashboard', requireLogin, async (req, res) => {
+  const show = DASH_KINDS.includes(String(req.query.show)) ? String(req.query.show) : '';
+  const g = show === 'reg' && Object.keys(sheets.GRADE_TABS).includes(String(req.query.g || '')) ? String(req.query.g) : '';
+  let list = null, listErr = '';
   try {
     const stats = await sheets.getDashboardStats();
-    res.render('dashboard', { stats, grades: Object.keys(sheets.GRADE_TABS), error: null });
+    if (show) {
+      try { list = await sheets.getDashboardList(show, g); }
+      catch (e) { console.warn('[대시보드 내역]', e.message); listErr = korErr(e); }
+    }
+    res.render('dashboard', { stats, grades: Object.keys(sheets.GRADE_TABS), error: null, show, g, list, listErr });
   } catch (err) {
     console.error(err);
-    res.render('dashboard', { stats: null, grades: Object.keys(sheets.GRADE_TABS), error: korErr(err) });
+    res.render('dashboard', { stats: null, grades: Object.keys(sheets.GRADE_TABS), error: korErr(err), show, g, list: null, listErr: '' });
   }
 });
 
@@ -687,7 +760,7 @@ app.post('/offers/reserve', async (req, res) => {
   const phone = (req.body.phone || m.info.p || '').trim();
   try {
     if (req.body.pledge !== 'on') throw new Error('재분양 시 지양 우선환원 서약에 동의해 주셔야 예약할 수 있습니다.');
-    if (!phone.replace(/[^0-9]/g, '').match(/^01[0-9]{8,9}$/)) throw new Error('연락처를 확인해 주세요.');
+    if (!require('./lib/contact').contactOf(phone).kind) throw new Error('연락처(휴대폰 번호 또는 이메일)를 확인해 주세요.');
     const r = await sheets.reserveOffer({ offerId, name: m.info.n, phone, memberNo: m.info.no, memo });
     const msg = r.예약후 >= r.offer.수량
       ? `🎉 [방주 특별분양 성사!] ${r.offer.품종명} — 정원 ${r.offer.수량}명 전원 모집 완료 (마지막 예약: ${m.info.n})`
@@ -779,13 +852,16 @@ app.post('/admin/send', requireLogin, async (req, res) => {
 // (id는 시트에 기록되는 짧은 이름, need는 총 몇 개를 충족해야 하는지)
 const MEMBER_RULE = { need: 3 };
 const MEMBER_CRITERIA = [
-  { id: '골드10', label: '골드 등급 이상, 디지털 보증서 15개 이상 보유 (넘버 제출)' },
-  { id: '구매1천', label: '지양하월시아 누적 구매 1,500만원 이상' },
+  // id 는 예전 이름 그대로 (화면·코드가 이 값으로 동작) — 문자·시트에는 short 로 적음
+  // v37.0 (2026-12-08 사장님: 「15개·1500만원으로 고쳤는데 왜 요건이 골드10·구매1천으로 나와?」) → 기준은 이미 15개·1,500만원, 이름만 옛것이었음
+  { id: '골드10', short: '골드15개', label: '골드 등급 이상, 디지털 보증서 15개 이상 보유 (넘버 제출)' },
+  { id: '구매1천', short: '구매1500만', label: '지양하월시아 누적 구매 1,500만원 이상' },
   { id: '키핑', label: '지양하월시아에 하월시아를 키핑 중' },
   { id: '커뮤니티100', label: '하월시아 클럽 활동 — 💎 다이아 등급 (게시물 150개 · 댓글 300개 이상 작성)' },
   { id: '대회출품', label: '하월시아 대회·전시에 지양 개체로 출품하여 동상 이상 수상 2회 이상' },
 ];
 // 보너스 요건: 충족 시 위 요건 1개를 충족한 것으로 인정
+const critShort = (ids) => ids.map((id) => (MEMBER_CRITERIA.find((c) => c.id === id) || {}).short || id).join(', ');
 const MEMBER_BONUS = { id: '보너스-초기라벨5세트', label: '[보너스] 초기(2015~10년대) 개체를 정품 라벨 완전 세트(한글판+시리얼번호판 2장 = 1세트)로 총 5세트 보유' };
 
 // v33.7 (2026-12-07 사장님): 「누적 구매」 요건을 아임웹 결제 기록으로 손님이 직접 확인 — 문자 인증 뒤 「1,500만원 이상 확인됨 / 확인 안 됨」만 보여 줌 (금액은 안 보여 줌)
@@ -797,6 +873,40 @@ const buyCheck = require('./lib/buy_check').makeBuyCheck({
 app.locals.buyCheckOn = buyCheck.enabled;
 app.locals.buySources = buyCheck.sources || '쇼핑몰';
 const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+// v36.4 (2026-12-08 사장님: 「누적 금액 불러온 것처럼 골드·로얄골드도 번호로 자동으로 불러와서 총 몇 개 남았는지」)
+//  가입 화면 → 휴대폰 문자 인증 → 그 번호로 정품 등록한 골드·로얄골드 넘버 + 검토 중인 제출을 불러와 15개까지 몇 개 남았는지
+//  (누적 구매 확인을 이미 했으면 그 인증으로 문자 없이)
+const GOLD_NEED = 15;
+const { contactOf } = require('./lib/contact');   // v37.0 한국 휴대폰 또는 이메일 (해외 손님)
+const CONTACT_ERR = '휴대폰 번호를 정확히 입력해 주세요. (예: 01012345678 · 해외 손님은 이메일 주소)';
+const goldCode = require('./lib/phone_code').makePhoneCode({
+  sendText: (m) => messaging.sendText(m),
+  sign: (str) => crypto.createHmac('sha256', process.env.SESSION_SECRET || 'jiyang-ark-secret').update('gold:' + str).digest('hex').slice(0, 16),
+  subject: '방주 넘버 불러오기', label: '골드·로얄골드 넘버 불러오기 인증번호',
+});
+async function goldResult(phone) {
+  const r = await sheets.myGoldNumbers(phone);
+  const sheet = r.sheet || [], pending = r.pending || [];
+  const count = sheet.length + pending.length;
+  return { ok: true, sheet, pending, count, need: GOLD_NEED, left: Math.max(0, GOLD_NEED - count) };
+}
+app.post('/api/join/gold/code', async (req, res) => {
+  try { await goldCode.send(req.body.phone, clientIp(req)); res.json({ ok: true }); }
+  catch (e) { res.status(400).json({ ok: false, error: korErr(e) }); }
+});
+app.post('/api/join/gold/verify', async (req, res) => {
+  let token;
+  try { token = goldCode.verify(req.body.phone, req.body.code); } catch (e) { return res.status(400).json({ ok: false, error: korErr(e) }); }
+  try { res.json(Object.assign(await goldResult(req.body.phone), { token })); }
+  catch (e) { console.warn('[넘버 불러오기]', e.message); res.status(502).json({ ok: false, token, error: '지금 명부를 읽지 못했습니다. 잠시 뒤 다시 누르시거나, 넘버를 직접 적어 주세요.' }); }
+});
+app.post('/api/join/gold/list', async (req, res) => {
+  const okTok = goldCode.readToken(req.body.token, req.body.phone) || !!buyCheck.readToken(req.body.buyToken, req.body.phone);
+  if (!okTok) return res.status(401).json({ ok: false, need: 'code', error: '휴대폰 인증이 필요합니다.' });
+  try { res.json(await goldResult(req.body.phone)); }
+  catch (e) { console.warn('[넘버 불러오기]', e.message); res.status(502).json({ ok: false, error: '지금 명부를 읽지 못했습니다. 잠시 뒤 다시 누르시거나, 넘버를 직접 적어 주세요.' }); }
+});
+
 app.post('/api/join/buy/code', async (req, res) => {
   try { await buyCheck.sendCode(req.body.phone, clientIp(req)); res.json({ ok: true }); }
   catch (e) { res.status(400).json({ ok: false, error: korErr(e) }); }
@@ -989,13 +1099,33 @@ app.post('/community/:no/comment', requireMember, async (req, res) => {
   }
 });
 
+// v37.0 이메일 회원 입장 번호 (메일로 6자리)
+const memberCode = require('./lib/phone_code').makePhoneCode({
+  sendText: (m) => messaging.sendText(m),
+  sign: (str) => crypto.createHmac('sha256', process.env.SESSION_SECRET || 'jiyang-ark-secret').update('mem:' + str).digest('hex').slice(0, 16),
+  subject: '방주 회원 명부 입장', label: '회원 명부 입장 번호',
+});
+app.post('/members/code', async (req, res) => {
+  const em = String(req.body.phone || '').trim();
+  try {
+    if (!em.includes('@')) throw new Error('이메일 주소를 입력해 주세요. (휴대폰 회원은 번호 뒤 4자리로 입장)');
+    if (!(await sheets.findApprovedByPhone(em))) throw new Error('회원 명단에서 이 이메일을 찾을 수 없습니다. 가입하신 주소로 입력해 주세요.');
+    await memberCode.send(em, clientIp(req));
+    res.json({ ok: true });
+  } catch (e) { res.status(400).json({ ok: false, error: korErr(e) }); }
+});
 app.post('/members/enter', async (req, res) => {
   try {
     const phone = (req.body.phone || '').trim();
     const code = (req.body.code || '').trim();
     if (!phone || !code) throw new Error('휴대폰 번호와 입장 암호를 모두 입력해 주세요.');
-    const digits = phone.replace(/[^0-9]/g, '');
-    if (code.replace(/[^0-9]/g, '') !== digits.slice(-4)) throw new Error('입장 암호가 올바르지 않습니다. (가입하신 휴대폰 번호의 뒤 4자리)');
+    if (phone.includes('@')) {
+      // v37.0 이메일로 가입한 해외 회원: 메일로 받은 입장 번호 6자리
+      memberCode.verify(phone, code);
+    } else {
+      const digits = phone.replace(/[^0-9]/g, '');
+      if (code.replace(/[^0-9]/g, '') !== digits.slice(-4)) throw new Error('입장 암호가 올바르지 않습니다. (가입하신 휴대폰 번호의 뒤 4자리)');
+    }
     const member = await sheets.findApprovedByPhone(phone);
     if (!member) throw new Error('회원 명단에서 이 번호를 찾을 수 없습니다. 가입하신 번호로 입력해 주세요.');
     req.session.memberNo = member.회원번호;
@@ -1026,7 +1156,8 @@ app.post('/join', async (req, res) => {
   };
   try {
     if (!form.name) throw new Error('성함을 입력해 주세요.');
-    if (!form.phone.replace(/[^0-9]/g, '').match(/^01[0-9]{8,9}$/)) throw new Error('휴대폰 번호를 정확히 입력해 주세요.');
+    if (!contactOf(form.phone).kind) throw new Error(CONTACT_ERR);
+    form.phone = contactOf(form.phone).kind === 'email' ? contactOf(form.phone).value : form.phone;   // v37.0 해외 손님은 이메일
     // v33.7: 가입 화면에서 아임웹 누적 구매가 확인됐으면(문자 인증 표) 그 요건은 체크한 것으로
     const buyT = buyCheck.readToken(req.body.buyToken, form.phone);
     if (buyT && buyT.met && !form.criteria.includes('구매1천')) form.criteria.push('구매1천');
@@ -1058,15 +1189,15 @@ app.post('/join', async (req, res) => {
       자동확인 = (자동확인 ? 자동확인 + ' / ' : '') + `클럽 ${cs.nick} 💎다이아 확인 (게시물 ${cs.posts} · 댓글 ${cs.comments})`;
     }
 
-    const now = new Date();
-    const stamp = now.toISOString().slice(0, 10) + ' ' + now.toTimeString().slice(0, 5);
+    // v37.0 한국 시간으로 (서버는 세계 표준시라 9시간 늦게 적히던 것)
+    const stamp = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
     const seat = await sheets.getMembershipStatus().catch(() => null);
     const isWait = !!(seat && seat.waitlist);
     const joinRow = {
       일시: stamp,
       성함: form.name,
       연락처: form.phone,
-      충족요건: form.criteria.join(', '),
+      충족요건: critShort(form.criteria),
       서명이미지: '',
       동의: '규정 동의함',
       상태: isWait ? '대기' : '심사 대기',
@@ -1083,7 +1214,7 @@ app.post('/join', async (req, res) => {
       queued = await sheetWhy(e);
       writeq.put('join', { row: joinRow }, queued);
     }
-    messaging.sendAdminAlert(`[방주] ${isWait ? '대기 명단 등록' : '새 멤버십 가입 신청'}${queued ? ' (시트 기록 대기)' : ''}\n${form.name} / ${form.phone}\n요건: ${form.criteria.join(', ')}` + (자동확인 ? `\n넘버 자동확인: ${자동확인}` : '') + (queued ? `\n사유: ${queued}\n시트가 풀리면 자동으로 기록됩니다.` : '')).catch(() => {});
+    messaging.sendAdminAlert(`[방주] ${isWait ? '대기 명단 등록' : '새 멤버십 가입 신청'}${queued ? ' (시트 기록 대기)' : ''}\n${form.name} / ${form.phone}\n요건: ${critShort(form.criteria)}` + (자동확인 ? `\n넘버 자동확인: ${자동확인}` : '') + (queued ? `\n사유: ${queued}\n시트가 풀리면 자동으로 기록됩니다.` : '')).catch(() => {});
     // 신청자 본인에게 접수 확인 문자 (실패해도 신청은 정상 처리)
     messaging.sendText({
       to: form.phone,
@@ -1162,27 +1293,37 @@ app.get('/royal', (req, res) => {
 });
 
 // 정품 등록 신청을 시트에 기록 — 손님이 누른 순간 + 시트가 막혀 보관했던 신청을 나중에 다시 기록할 때 같이 씀
+const normalizeNo = (x) => String(x || '').normalize('NFKC').replace(/[\s\-_.]/g, '').toUpperCase();
 async function recordRoyal(sub, { alert = true } = {}) {
   const { form, stamp, 제출사진 } = sub;
-  const row = await sheets.findRoyalByNumber(form.number);
+  // v36.4 (2026-12-08 사장님: 「발행한 적 있는데 목록 불일치가 떠」) 라벨 번호(A열 No · 로얄은 행 번호)와 품종명으로 줄을 찾음
+  //  G·RG 번호가 없는 넘버(녹박·적박·옛 넘버)는 예전처럼 모든 탭에서 글자로 찾음
+  let row = null, matchedNumber = '';
+  const m = await sheets.lookupLabel(form.number, form.vname);
+  if (m && m.ok) { row = m.row; matchedNumber = m.number || ''; }
+  else if (!(m && m.code)) row = await sheets.findRoyalByNumber(form.number);
+  sub.matchedNumber = matchedNumber || (row ? form.number : '');
+  const shown = matchedNumber && normalizeNo(matchedNumber) !== normalizeNo(form.number) ? `${form.number} → ${matchedNumber}` : form.number;
 
   if (!row) {
+    // 목록에서 못 찾아도 접수는 그대로 → 운영자 화면 「손님 → 제출승인」 맨 위 「검토」 칸에 사진과 함께 올라감
     await sheets.appendSubmissionLog({
       제출일시: stamp, 입력넘버: form.number, 품종명: form.vname, 성함: form.name,
-      연락처: form.phone, 일치여부: '불일치', 처리상태: '관리자 확인 필요',
+      연락처: form.phone, 일치여부: '불일치', 처리상태: '관리자 확인 필요', 사진: 제출사진,
     });
-    if (alert) messaging.sendAdminAlert(`[방주] 새 넘버 제출(목록 불일치)\n${form.name} / ${form.phone}\n${form.number} (${form.vname})\n사진: ${제출사진}`).catch(() => {});
+    if (alert) messaging.sendAdminAlert(`[방주] 새 넘버 제출(목록에서 못 찾음 → 검토)\n${form.name} / ${form.phone}\n${form.number} (${form.vname})\n운영자 화면 「손님 → 제출승인」 맨 위에서 확인\n사진: ${제출사진}`).catch(() => {});
     return 'pending';
   }
 
   const existingName = (row['제출자명'] || '').trim();
-  const existingPhone = (row['제출자연락처'] || '').replace(/[^0-9]/g, '');
-  if (existingName && existingPhone && existingPhone !== form.phone.replace(/[^0-9]/g, '')) {
+  const pk = (x) => String(x || '').replace(/[^0-9]/g, '').replace(/^0+/, '');   // 시트에 숫자로 들어가 앞 0 이 빠진 번호도 같게
+  const existingPhone = pk(row['제출자연락처']);
+  if (existingName && existingPhone && existingPhone !== pk(form.phone)) {
     await sheets.appendSubmissionLog({
-      제출일시: stamp, 입력넘버: form.number, 품종명: form.vname, 성함: form.name,
-      연락처: form.phone, 일치여부: '일치(중복제출)', 처리상태: '관리자 확인 필요',
+      제출일시: stamp, 입력넘버: shown, 품종명: form.vname, 성함: form.name,
+      연락처: form.phone, 일치여부: '일치(중복제출)', 처리상태: '관리자 확인 필요', 사진: 제출사진,
     });
-    if (alert) messaging.sendAdminAlert(`[방주] 중복 제출(소유권 확인 필요)\n${form.name} / ${form.phone}\n${form.number} (${form.vname})\n사진: ${제출사진}`).catch(() => {});
+    if (alert) messaging.sendAdminAlert(`[방주] 중복 제출(소유권 확인 필요)\n${form.name} / ${form.phone}\n${shown} (${form.vname})\n사진: ${제출사진}`).catch(() => {});
     return 'duplicate';
   }
 
@@ -1193,10 +1334,11 @@ async function recordRoyal(sub, { alert = true } = {}) {
     등록상태: '제출완료(확인대기)',
     제출사진,
   });
-  if (alert) messaging.sendAdminAlert(`[방주] 새 정품 등록 제출\n${form.name} / ${form.phone}\n${form.number} (${form.vname})\n승인: /admin/submissions\n사진: ${제출사진}`).catch(() => {});
+  // v36.4 문자에 관리자 주소를 적지 않음 (주소를 숨겼으므로 — 「운영자 화면」 이라고만)
+  if (alert) messaging.sendAdminAlert(`[방주] 새 정품 등록 제출\n${form.name} / ${form.phone}\n${shown} (${form.vname})\n운영자 화면 「손님 → 제출승인」에서 승인\n사진: ${제출사진}`).catch(() => {});
   await sheets.appendSubmissionLog({
-    제출일시: stamp, 입력넘버: form.number, 품종명: form.vname, 성함: form.name,
-    연락처: form.phone, 일치여부: '일치', 처리상태: '자동기록 완료',
+    제출일시: stamp, 입력넘버: shown, 품종명: form.vname, 성함: form.name,
+    연락처: form.phone, 일치여부: '일치', 처리상태: '자동기록 완료', 사진: 제출사진,
   });
   return 'ok';
 }
@@ -1209,17 +1351,18 @@ app.post('/royal', upload.single('photo'), async (req, res) => {
     phone: (req.body.phone || '').trim(),
     agree: req.body.agree === 'on' || req.body.agree === 'true',
   };
-  const now = new Date();
-  const stamp = now.toISOString().slice(0, 10) + ' ' + now.toTimeString().slice(0, 5);
+  // v36.4 제출일시를 한국 시각으로 (예전엔 서버 시각 = 영국 시각이라 9시간 빨랐음)
+  const stamp = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
   try {
     if (!form.number) throw new Error('골드·로얄골드 넘버를 입력해 주세요.');
     if (!form.vname) throw new Error('품종명(라벨에 적힌 이름)을 입력해 주세요.');
     if (!form.name) throw new Error('성함을 입력해 주세요.');
-    if (!form.phone.replace(/[^0-9]/g, '').match(/^01[0-9]{8,9}$/)) throw new Error('휴대폰 번호를 정확히 입력해 주세요. (예: 01012345678)');
+    if (!contactOf(form.phone).kind) throw new Error(CONTACT_ERR);
+    if (contactOf(form.phone).kind === 'email') form.phone = contactOf(form.phone).value;   // v37.0 해외 손님은 이메일 → 보증서도 메일로
     if (!form.agree) throw new Error('개인정보 수집·이용에 동의해 주셔야 등록이 가능합니다.');
     if (!req.file) throw new Error('개체와 라벨이 함께 나온 사진을 반드시 올려 주세요. (도용 방지를 위한 실물 확인용)');
-    // v35.1 짧은 넘버(G0001 · RG0762)면 시트에서 전체 넘버를 찾아 그것으로 등록 (못 찾으면 적은 그대로 → 관리자 확인)
-    try { const sc = await sheets.resolveShortNumber(form.number); if (sc && sc.code) form.number = sc.full || sc.code; } catch (e) { console.warn('[정품등록] 짧은 넘버 찾기 실패:', e.message); }
+    // v35.1 짧은 넘버(G0001 · RG0762)도 됨 → v36.4 부터 recordRoyal 이 라벨 번호 + 품종명으로 줄을 찾음 (못 찾으면 운영자 검토)
+    form.number = form.number.normalize('NFKC');
     const 제출사진 = photoUrl(req, req.file.filename);
     const sub = { form: { number: form.number, vname: form.vname, name: form.name, phone: form.phone }, stamp, 제출사진 };
 
@@ -1235,7 +1378,7 @@ app.post('/royal', upload.single('photo'), async (req, res) => {
       messaging.sendAdminAlert(`[방주] 정품 등록 접수 (시트 기록 대기)\n${form.name} / ${form.phone}\n${form.number} (${form.vname})\n사진: ${제출사진}\n사유: ${why}\n시트가 풀리면 자동으로 기록됩니다.`).catch(() => {});
       type = 'queued';
     }
-    res.render('royal', { error: null, form: {}, result: { type, number: form.number, name: form.name } });
+    res.render('royal', { error: null, form: {}, result: { type, number: sub.matchedNumber || form.number, name: form.name } });
   } catch (err) {
     console.error(err);
     res.render('royal', { error: korErr(err), form, result: null });
@@ -1309,7 +1452,7 @@ async function processWelcomes() {
           `50석의 방주에 오르신 것을 진심으로 환영합니다.\n\n` +
           `회원번호 ${m.회원번호}` +
           (cardUrl ? `\n\n▼ 멤버십 카드 확인\n${cardUrl}` : '') +
-          (BASE_URL ? `\n\n▼ 회원 명부 (회원 전용${rosterOpen() ? '' : ` · ${rosterOpenText()}부터 열람`})\n${BASE_URL}/members\n입장: 가입하신 휴대폰 번호 + 번호 뒤 4자리` : '') +
+          (BASE_URL ? `\n\n▼ 회원 명부 (회원 전용${rosterOpen() ? '' : ` · ${rosterOpenText()}부터 열람`})\n${BASE_URL}/members\n입장: ${String(m.연락처 || '').includes('@') ? '가입하신 이메일 → 메일로 받는 입장 번호 6자리' : '가입하신 휴대폰 번호 + 번호 뒤 4자리'}` : '') +
           `\n\n블랙 라인 분양과 회원 소식을 가장 먼저 안내드리겠습니다.\n지양하월시아 드림`;
         await messaging.sendText({ to: m.연락처, subject: '방주 멤버십 승인', text });
         const now = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');

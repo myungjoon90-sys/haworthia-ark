@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>보증서 재발송 | ARK PROJECT</title>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/fonts/fonts.css" />
   <style>
     :root { --gold:#D4AF37; --gold-soft:#E8D9A0; --paper:#FBF8F0; --line:rgba(212,175,55,0.22); }
     * { box-sizing:border-box; margin:0; padding:0; }
@@ -47,8 +47,8 @@
         <label>구매자 이름 (선택)</label>
         <input type="text" name="name" value="<%= form.name || '' %>" placeholder="입력 시 시트의 소유자에 기록됩니다" />
 
-        <label>고객 휴대폰 번호</label>
-        <input type="tel" name="phone" value="<%= form.phone || '' %>" placeholder="예: 01012345678" />
+        <label>고객 휴대폰 번호 (해외 손님은 이메일)</label>
+        <input type="text" name="phone" value="<%= form.phone || '' %>" placeholder="예: 01012345678 · name@qq.com" />
 
         <button class="submit" type="submit">보증서 재발송</button>
       </form>

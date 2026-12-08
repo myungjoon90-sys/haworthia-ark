@@ -14,8 +14,7 @@
 <meta property="og:site_name" content="<%= t('하월시아 클럽') %>">
 <meta property="og:title" content="<%= (typeof title !== 'undefined' && title) ? title : t('하월시아 클럽') %>">
 <% if (typeof ogImage !== 'undefined' && ogImage) { %><meta property="og:image" content="<%= ogImage %>"><% } %>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<%# v37.0 구글 글꼴은 중국 본토에서 막혀 화면이 멈춤 → Playfair Display 는 club.css 에서 우리 서버 파일로 %>
 <link rel="stylesheet" href="<%= B %>/static/club.css?v=<%= VERSION %>">
 </head>
 <body class="lang-<%= lang %>">

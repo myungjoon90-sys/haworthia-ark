@@ -244,6 +244,36 @@
       e.preventDefault(); if (cf.requestSubmit) cf.requestSubmit(); else cf.dispatchEvent(new Event('submit', { cancelable: true }));
     });
   }
+  // v36.2 내 댓글 고치기: 「수정」 → 그 자리에서 여러 줄 칸 · PC 는 Enter 저장 / Shift+Enter 줄바꿈 · Esc 취소
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-cedit]'); if (!b) return;
+    var row = b.closest('.cmt'); if (!row || row.querySelector('.cedbox')) return;
+    var raw = row.querySelector('.craw'), shown = row.querySelector('.cbody'); if (!raw || !shown) return;
+    var box = document.createElement('div'); box.className = 'cedbox';
+    box.innerHTML = '<textarea rows="2"></textarea><div class="cedbtn"><button type="button" class="cancel">' + L('취소') + '</button><button type="button" class="save">' + L('저장') + '</button></div>';
+    var ta = box.querySelector('textarea'); ta.value = raw.value;
+    shown.hidden = true; shown.parentNode.insertBefore(box, shown.nextSibling);
+    function fit() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 320) + 'px'; }
+    fit(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    function close() { box.remove(); shown.hidden = false; }
+    function save() {
+      var v = ta.value.replace(/\n{3,}/g, '\n\n').trim(); if (!v) return toast(L('댓글을 입력해 주세요.'));
+      var sb = box.querySelector('.save'); if (sb.disabled) return; sb.disabled = true;
+      api('/api/comments/' + b.getAttribute('data-cedit') + '/edit', { body: v }).then(function (r) {
+        sb.disabled = false;
+        if (!r.ok) return toast(r.error || L('실패했습니다.'));
+        location.hash = '#c' + r.id; location.reload();
+      });
+    }
+    ta.addEventListener('input', fit);
+    ta.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); return close(); }
+      if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing || ev.keyCode === 229 || TOUCH) return;
+      ev.preventDefault(); save();
+    });
+    box.querySelector('.cancel').addEventListener('click', close);
+    box.querySelector('.save').addEventListener('click', save);
+  });
   if (cf) cf.addEventListener('submit', function (e) {
     e.preventDefault();
     if (needLogin()) return;
@@ -758,9 +788,18 @@
   if (lg) {
     var next = lg.getAttribute('data-next') || (B + '/');
     var kakao = lg.getAttribute('data-kakao') || '';   // 카카오로 처음 온 분: 휴대폰 확인 뒤 계정에 카카오를 이어 둠
-    var phone = '', signup = '';
+    var phone = '', signup = lg.getAttribute('data-signup') || '', email = '';
+    var mode = lg.getAttribute('data-mode') || 'phone';   // v37.0 phone | email
     var e1 = $('#lerr');
-    function show(step) { $$('[data-step]', lg).forEach(function (x) { x.style.display = x.getAttribute('data-step') === step ? 'block' : 'none'; }); }
+    function show(step) { $$('[data-step]', lg).forEach(function (x) { x.style.display = (' ' + x.getAttribute('data-step') + ' ').indexOf(' ' + step + ' ') >= 0 ? (x.classList.contains('ltabs') ? 'flex' : 'block') : 'none'; }); }
+    function who() { return mode === 'email' ? { email: email } : { phone: phone, country: country() }; }
+    function setMode(m) {
+      mode = m; good();
+      $$('[data-lmode]', lg).forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-lmode') === m); });
+      show(m); var rl = $('#resendlbl'); if (rl) rl.textContent = m === 'email' ? L('메일이 오지 않으면') : L('문자가 오지 않으면');
+      var rs = $('#resend'); if (rs) rs.textContent = m === 'email' ? L('주소 다시 입력') : L('번호 다시 입력');
+    }
+    $$('[data-lmode]', lg).forEach(function (b) { b.onclick = function () { setMode(b.getAttribute('data-lmode')); }; });
     function bad(m) { e1.textContent = m; e1.style.display = 'block'; }
     function good() { e1.style.display = 'none'; }
     var cty = $('#country');
@@ -772,6 +811,7 @@
     $('#sendbtn').onclick = function () {
       phone = $('#phone').value; good();
       if (cty && !cty.value) return bad(L('국가를 먼저 선택해 주세요.'));
+      if (country() === '86' && $('#mailbtn')) { setMode('email'); return bad(L('중국(+86) 번호로는 인증 문자를 보낼 수 없습니다. 「이메일」로 로그인해 주세요.')); }
       var b = this; b.disabled = true; b.textContent = L('보내는 중…');
       api('/api/auth/send', { phone: phone, country: country() }).then(function (r) {
         b.disabled = false; b.textContent = L('인증번호 받기');
@@ -781,10 +821,26 @@
         if (r.dev_code) { $('#code').value = r.dev_code; toast(L('시험 모드: 인증번호 {code}', { code: r.dev_code })); }
       });
     };
-    $('#resend').onclick = function (e) { e.preventDefault(); show('phone'); };
+    var mb = $('#mailbtn');
+    if (mb) mb.onclick = function () {
+      email = $('#email').value.trim(); good();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad(L('이메일 주소를 확인해 주세요.'));
+      var b = this; b.disabled = true; b.textContent = L('보내는 중…');
+      api('/api/auth/send', { email: email }).then(function (r) {
+        b.disabled = false; b.textContent = L('인증번호 받기');
+        if (!r.ok) return bad(r.error);
+        show('code'); $('#code').focus();
+        $('#sentto').textContent = r.sent_to || email;
+        if (r.dev_code) { $('#code').value = r.dev_code; toast(L('시험 모드: 인증번호 {code}', { code: r.dev_code })); }
+      });
+    };
+    $('#resend').onclick = function (e) { e.preventDefault(); show(mode); };
+    if (signup) show('nick');               // LINE·구글로 처음 온 분 → 바로 닉네임
+    else if (mb) setMode(mode);
     $('#codebtn').onclick = function () {
       good(); var b = this; b.disabled = true;
-      api('/api/auth/verify', { phone: phone, country: country(), code: $('#code').value, kakao: kakao }).then(function (r) {
+      var body = who(); body.code = $('#code').value; body.kakao = kakao;
+      api('/api/auth/verify', body).then(function (r) {
         b.disabled = false;
         if (!r.ok) return bad(r.error);
         if (r.signup) { signup = r.signup; show('nick'); $('#nick').focus(); return; }
@@ -800,10 +856,36 @@
         setTimeout(function () { location.href = next; }, r.ark ? 900 : 0);
       });
     };
-    ['phone', 'code', 'nick'].forEach(function (id) {
+    ['phone', 'email', 'code', 'nick'].forEach(function (id) {
       var el = $('#' + id); if (!el) return;
-      el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('#' + (id === 'phone' ? 'sendbtn' : id === 'code' ? 'codebtn' : 'nickbtn')).click(); } });
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#' + (id === 'phone' ? 'sendbtn' : id === 'email' ? 'mailbtn' : id === 'code' ? 'codebtn' : 'nickbtn')).click(); } });
     });
+  }
+
+  // ---- v37.0 설정: 이메일 연결 (인증번호 → 확인) ----
+  var eml = $('#emlink');
+  if (eml) {
+    eml.onclick = function () { eml.style.display = 'none'; $('#embox').style.display = 'flex'; $('#em_addr').focus(); };
+    $('#em_send').onclick = function () {
+      var b = this, em = $('#em_addr').value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return toast(L('이메일 주소를 확인해 주세요.'));
+      b.disabled = true;
+      api('/api/auth/send', { email: em }).then(function (r) {
+        b.disabled = false;
+        if (!r.ok) return toast(r.error);
+        $('#em_code').style.display = ''; $('#em_ok').style.display = ''; $('#em_code').focus();
+        if (r.dev_code) { $('#em_code').value = r.dev_code; toast(L('시험 모드: 인증번호 {code}', { code: r.dev_code })); }
+        else toast(L('인증번호를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.'));
+      });
+    };
+    $('#em_ok').onclick = function () {
+      var b = this; b.disabled = true;
+      api('/api/auth/verify', { email: $('#em_addr').value.trim(), code: $('#em_code').value, link: 1 }).then(function (r) {
+        b.disabled = false;
+        if (!r.ok) return toast(r.error);
+        location.reload();
+      });
+    };
   }
 
   // ---- 보증서 연결 ----

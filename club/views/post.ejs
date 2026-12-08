@@ -63,7 +63,7 @@
   <%# v36.0 답글 다는 중 표시 · 댓글 칸은 여러 줄 (PC: Enter 등록 · Shift+Enter 줄바꿈 / 폰: 줄바꿈 키 = 줄바꿈, 등록 버튼으로) %>
   <div class="rbar" id="rbar" hidden><span>↳ <b id="rbarnick"></b><%= t('님에게 답글 다는 중') %></span><button type="button" id="rbarx" aria-label="<%= t('취소') %>">✕</button></div>
   <form class="cform" id="cform" data-post="<%= c.id %>">
-    <textarea rows="1" maxlength="500" placeholder="<%= me ? t('댓글 입력… (#품종명 사용 가능)') : t('로그인 후 댓글 작성') %>" <%= me ? '' : 'readonly' %>></textarea>
+    <textarea rows="1" placeholder="<%= me ? t('댓글 입력… (#품종명 사용 가능)') : t('로그인 후 댓글 작성') %>" <%= me ? '' : 'readonly' %>></textarea>
     <button type="submit"><%= t('등록') %></button>
   </form>
 </section>

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>개체 등록 + 보증서 발송 | ARK PROJECT</title>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/fonts/fonts.css" />
   <style>
     :root { --gold:#D4AF37; --gold-soft:#E8D9A0; --paper:#FBF8F0; --line:rgba(212,175,55,0.22); }
     * { box-sizing:border-box; margin:0; padding:0; }
@@ -162,9 +162,9 @@
             </td>
           </tr>
           <tr>
-            <th>고객 휴대폰 번호</th>
+            <th>고객 휴대폰 번호<br/><small>(해외: 이메일)</small></th>
             <td>
-              <input type="tel" name="phone" value="<%= form['phone'] || '' %>" placeholder="예: 01012345678 — 입력하면 등록 즉시 보증서가 발송됩니다" />
+              <input type="text" name="phone" value="<%= form['phone'] || '' %>" placeholder="예: 01012345678 · 해외 손님은 이메일 — 입력하면 등록 즉시 보증서가 발송됩니다" />
               <div class="hint">입력 시: 등록 → 보증서 자동 발송 → 상태 '정품 인증'. 비우면: 등록만 하고 상태 '미인증'.</div>
             </td>
           </tr>

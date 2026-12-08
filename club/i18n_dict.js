@@ -2461,27 +2461,111 @@ module.exports = {
   "感谢您一直以来的陪伴 🌿 欢迎随时回来。",
   "感謝您一直以來的陪伴 🌿 歡迎隨時回來。"
  ],
- "이용약관에 동의해 주세요.": ["Please agree to the Terms of Use.", "请同意使用条款。", "請同意使用條款。"],
- "이 게시물에는 댓글을 등록할 수 없습니다.": ["You can't comment on this post.", "无法在此帖子下发表评论。", "無法在此貼文下留言。"],
- "이 회원은 팔로우할 수 없습니다.": ["You can't follow this member.", "无法关注该会员。", "無法追蹤此會員。"],
- "본인은 차단할 수 없습니다.": ["You can't block yourself.", "不能屏蔽自己。", "不能封鎖自己。"],
- "본인은 신고할 수 없습니다.": ["You can't report yourself.", "不能举报自己。", "不能檢舉自己。"],
- "차단한 회원의 게시물입니다": ["This post is from a member you blocked", "这是你已屏蔽的会员的帖子", "這是你已封鎖的會員的貼文"],
- "{nick}님을 차단하여 이 게시물이 보이지 않습니다. 차단은 설정 화면에서 해제할 수 있습니다.": ["You blocked {nick}, so this post is hidden. You can unblock them in Settings.", "你已屏蔽 {nick}，因此看不到此帖子。可以在设置中解除屏蔽。", "你已封鎖 {nick}，因此看不到此貼文。可以在設定中解除封鎖。"],
- "이용약관": ["Terms of Use", "使用条款", "使用條款"],
- "차단 해제": ["Unblock", "解除屏蔽", "解除封鎖"],
- "{nick}님을 차단하시겠습니까? 차단하면 서로 팔로우가 해제되고, 이 회원의 게시물·댓글·알림이 보이지 않습니다.": ["Block {nick}? You will unfollow each other, and you won't see this member's posts, comments or notifications.", "要屏蔽 {nick} 吗？屏蔽后将互相取消关注，并且看不到该会员的帖子、评论和通知。", "要封鎖 {nick} 嗎？封鎖後將互相取消追蹤，並且看不到該會員的貼文、留言和通知。"],
- "차단": ["Block", "屏蔽", "封鎖"],
- "차단한 회원입니다. 이 회원의 게시물과 댓글은 보이지 않습니다.": ["You blocked this member. Their posts and comments are hidden.", "你已屏蔽该会员，看不到其帖子和评论。", "你已封鎖此會員，看不到其貼文和留言。"],
- "차단한 회원": ["Blocked members", "已屏蔽的会员", "已封鎖的會員"],
- "{n}명": ["{n}", "{n} 人", "{n} 人"],
- "회원 페이지에서 「차단」을 누르면 그 회원의 게시물·댓글·알림이 보이지 않습니다.": ["Tap “Block” on a member's page to hide their posts, comments and notifications.", "在会员页面点击「屏蔽」，即可隐藏该会员的帖子、评论和通知。", "在會員頁面點選「封鎖」，即可隱藏該會員的貼文、留言和通知。"],
- "[필수] 이용약관에 동의합니다 — 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.": ["[Required] I agree to the Terms of Use — you may not post other people's photos, abusive language, ads or illegal content; violations may be removed and the account restricted.", "[必填] 我同意使用条款 — 不得发布他人的照片、辱骂、广告或违法内容，违规内容可能被删除并限制使用。", "[必填] 我同意使用條款 — 不得發布他人的照片、辱罵、廣告或違法內容，違規內容可能被刪除並限制使用。"],
- "이용약관 동의": ["Agree to the Terms of Use", "同意使用条款", "同意使用條款"],
- "게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.": ["Please agree to the Terms of Use to post photos and comments. You may not post other people's photos, abusive language, ads or illegal content; violations may be removed and the account restricted.", "发布帖子和评论前，请同意使用条款。不得发布他人的照片、辱骂、广告或违法内容，违规内容可能被删除并限制使用。", "發布貼文和留言前，請同意使用條款。不得發布他人的照片、辱罵、廣告或違法內容，違規內容可能被刪除並限制使用。"],
- "이용약관 보기": ["View the Terms of Use", "查看使用条款", "查看使用條款"],
- "취소": ["Cancel", "取消", "取消"],
- "동의합니다": ["I agree", "同意", "同意"],
+ "이용약관에 동의해 주세요.": [
+  "Please agree to the Terms of Use.",
+  "请同意使用条款。",
+  "請同意使用條款。"
+ ],
+ "이 게시물에는 댓글을 등록할 수 없습니다.": [
+  "You can't comment on this post.",
+  "无法在此帖子下发表评论。",
+  "無法在此貼文下留言。"
+ ],
+ "이 회원은 팔로우할 수 없습니다.": [
+  "You can't follow this member.",
+  "无法关注该会员。",
+  "無法追蹤此會員。"
+ ],
+ "본인은 차단할 수 없습니다.": [
+  "You can't block yourself.",
+  "不能屏蔽自己。",
+  "不能封鎖自己。"
+ ],
+ "본인은 신고할 수 없습니다.": [
+  "You can't report yourself.",
+  "不能举报自己。",
+  "不能檢舉自己。"
+ ],
+ "차단한 회원의 게시물입니다": [
+  "This post is from a member you blocked",
+  "这是你已屏蔽的会员的帖子",
+  "這是你已封鎖的會員的貼文"
+ ],
+ "{nick}님을 차단하여 이 게시물이 보이지 않습니다. 차단은 설정 화면에서 해제할 수 있습니다.": [
+  "You blocked {nick}, so this post is hidden. You can unblock them in Settings.",
+  "你已屏蔽 {nick}，因此看不到此帖子。可以在设置中解除屏蔽。",
+  "你已封鎖 {nick}，因此看不到此貼文。可以在設定中解除封鎖。"
+ ],
+ "이용약관": [
+  "Terms of Use",
+  "使用条款",
+  "使用條款"
+ ],
+ "차단 해제": [
+  "Unblock",
+  "解除屏蔽",
+  "解除封鎖"
+ ],
+ "{nick}님을 차단하시겠습니까? 차단하면 서로 팔로우가 해제되고, 이 회원의 게시물·댓글·알림이 보이지 않습니다.": [
+  "Block {nick}? You will unfollow each other, and you won't see this member's posts, comments or notifications.",
+  "要屏蔽 {nick} 吗？屏蔽后将互相取消关注，并且看不到该会员的帖子、评论和通知。",
+  "要封鎖 {nick} 嗎？封鎖後將互相取消追蹤，並且看不到該會員的貼文、留言和通知。"
+ ],
+ "차단": [
+  "Block",
+  "屏蔽",
+  "封鎖"
+ ],
+ "차단한 회원입니다. 이 회원의 게시물과 댓글은 보이지 않습니다.": [
+  "You blocked this member. Their posts and comments are hidden.",
+  "你已屏蔽该会员，看不到其帖子和评论。",
+  "你已封鎖此會員，看不到其貼文和留言。"
+ ],
+ "차단한 회원": [
+  "Blocked members",
+  "已屏蔽的会员",
+  "已封鎖的會員"
+ ],
+ "{n}명": [
+  "{n}",
+  "{n} 人",
+  "{n} 人"
+ ],
+ "회원 페이지에서 「차단」을 누르면 그 회원의 게시물·댓글·알림이 보이지 않습니다.": [
+  "Tap “Block” on a member's page to hide their posts, comments and notifications.",
+  "在会员页面点击「屏蔽」，即可隐藏该会员的帖子、评论和通知。",
+  "在會員頁面點選「封鎖」，即可隱藏該會員的貼文、留言和通知。"
+ ],
+ "[필수] 이용약관에 동의합니다 — 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.": [
+  "[Required] I agree to the Terms of Use — you may not post other people's photos, abusive language, ads or illegal content; violations may be removed and the account restricted.",
+  "[必填] 我同意使用条款 — 不得发布他人的照片、辱骂、广告或违法内容，违规内容可能被删除并限制使用。",
+  "[必填] 我同意使用條款 — 不得發布他人的照片、辱罵、廣告或違法內容，違規內容可能被刪除並限制使用。"
+ ],
+ "이용약관 동의": [
+  "Agree to the Terms of Use",
+  "同意使用条款",
+  "同意使用條款"
+ ],
+ "게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.": [
+  "Please agree to the Terms of Use to post photos and comments. You may not post other people's photos, abusive language, ads or illegal content; violations may be removed and the account restricted.",
+  "发布帖子和评论前，请同意使用条款。不得发布他人的照片、辱骂、广告或违法内容，违规内容可能被删除并限制使用。",
+  "發布貼文和留言前，請同意使用條款。不得發布他人的照片、辱罵、廣告或違法內容，違規內容可能被刪除並限制使用。"
+ ],
+ "이용약관 보기": [
+  "View the Terms of Use",
+  "查看使用条款",
+  "查看使用條款"
+ ],
+ "취소": [
+  "Cancel",
+  "取消",
+  "取消"
+ ],
+ "동의합니다": [
+  "I agree",
+  "同意",
+  "同意"
+ ],
  "오늘 하루 안 보기": [
   "Don't show again today",
   "今天不再显示",
@@ -2816,5 +2900,185 @@ module.exports = {
   "Edit",
   "编辑",
   "編輯"
+ ],
+ "댓글이 너무 깁니다. 10,000자까지 쓸 수 있습니다.": [
+  "Comment is too long. You can write up to 10,000 characters.",
+  "评论太长，最多 10,000 字。",
+  "留言太長，最多 10,000 字。"
+ ],
+ "수정됨": [
+  "edited",
+  "已编辑",
+  "已編輯"
+ ],
+ "본인 식물이 아닌 사진은 내용에 출처를 적어 주세요. (예: 사진 출처 @닉네임 · 사이트 이름)": [
+  "If the plant isn't yours, please credit the source in your text. (e.g. Photo: @nickname · site name)",
+  "如果不是自己的植物，请在内容中注明出处。（例：图片来源 @昵称 · 网站名称）",
+  "如果不是自己的植物，請在內容中註明出處。（例：圖片來源 @暱稱 · 網站名稱）"
+ ],
+ "휴대폰 번호 또는 이메일로 가입 및 로그인합니다.": [
+  "Sign up and log in with your mobile number or email.",
+  "使用手机号码或邮箱注册并登录。",
+  "使用手機號碼或電子郵件註冊並登入。"
+ ],
+ "로그인이 취소되었습니다.": [
+  "Login was cancelled.",
+  "登录已取消。",
+  "登入已取消。"
+ ],
+ "로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.": [
+  "Login failed. Please try again shortly.",
+  "登录失败，请稍后再试。",
+  "登入失敗，請稍後再試。"
+ ],
+ "{p} 계정이 확인되었습니다.": [
+  "Your {p} account has been confirmed.",
+  "已确认您的 {p} 账号。",
+  "已確認您的 {p} 帳號。"
+ ],
+ "클럽에서 사용할 닉네임만 정하면 가입이 끝납니다.": [
+  "Just choose a nickname for the Club and you're done.",
+  "只需设定在俱乐部使用的昵称即可完成注册。",
+  "只需設定在俱樂部使用的暱稱即可完成註冊。"
+ ],
+ "LINE으로 로그인": [
+  "Log in with LINE",
+  "使用 LINE 登录",
+  "使用 LINE 登入"
+ ],
+ "Google로 로그인": [
+  "Log in with Google",
+  "使用 Google 登录",
+  "使用 Google 登入"
+ ],
+ "또는 휴대폰 번호·이메일로 로그인": [
+  "or log in with mobile number / email",
+  "或使用手机号码·邮箱登录",
+  "或使用手機號碼·電子郵件登入"
+ ],
+ "휴대폰": [
+  "Mobile",
+  "手机",
+  "手機"
+ ],
+ "이메일": [
+  "Email",
+  "邮箱",
+  "電子郵件"
+ ],
+ "이메일 주소": [
+  "Email address",
+  "邮箱地址",
+  "電子郵件地址"
+ ],
+ "중국 본토에서는 문자 인증이 되지 않습니다 — 이메일로 로그인해 주세요. QQ·163 메일은 「스팸함」도 확인해 주세요.": [
+  "SMS verification does not reach mainland China — please log in with email. If you use QQ or 163 Mail, also check your spam folder.",
+  "中国大陆无法接收短信验证码，请使用邮箱登录。使用 QQ·163 邮箱的用户，请同时查看「垃圾邮件」文件夹。",
+  "中國大陸無法接收簡訊驗證碼，請使用電子郵件登入。使用 QQ·163 信箱的用戶，請同時查看「垃圾郵件」資料夾。"
+ ],
+ "[필수] 만 14세 이상이며, 개인정보 수집·이용에 동의합니다 — 휴대폰 번호·이메일 등 로그인 정보는 로그인·본인 확인에만 쓰며, 다른 회원에게 보이지 않습니다.": [
+  "[Required] I am 14 or older and agree to the collection and use of personal information — login details such as my mobile number or email are used only for login and identity checks and are never shown to other members.",
+  "[必选] 本人已满14周岁，并同意收集和使用个人信息——手机号码、邮箱等登录信息仅用于登录和身份确认，不会向其他会员公开。",
+  "[必選] 本人已滿14歲，並同意蒐集和使用個人資料——手機號碼、電子郵件等登入資訊僅用於登入和身分確認，不會向其他會員公開。"
+ ],
+ "{p} 계정이 연결되었습니다. 다음부터 {p}로 로그인할 수 있습니다.": [
+  "Your {p} account is now linked. You can log in with {p} next time.",
+  "已关联 {p} 账号，下次可以使用 {p} 登录。",
+  "已連結 {p} 帳號，下次可以使用 {p} 登入。"
+ ],
+ "이 {p} 계정은 이미 다른 회원과 연결되어 있습니다.": [
+  "This {p} account is already linked to another member.",
+  "该 {p} 账号已与其他会员关联。",
+  "該 {p} 帳號已與其他會員連結。"
+ ],
+ "이메일 로그인": [
+  "Email login",
+  "邮箱登录",
+  "電子郵件登入"
+ ],
+ "이메일 연결을 해제하시겠습니까?": [
+  "Unlink your email?",
+  "要解除邮箱关联吗？",
+  "要解除電子郵件連結嗎？"
+ ],
+ "이메일 연결하기": [
+  "Link email",
+  "关联邮箱",
+  "連結電子郵件"
+ ],
+ "중국 본토처럼 문자가 오지 않는 곳에서는 이메일로 로그인할 수 있습니다.": [
+  "Where SMS does not arrive (such as mainland China), you can log in with email.",
+  "在无法接收短信的地区（如中国大陆），可以使用邮箱登录。",
+  "在無法接收簡訊的地區（如中國大陸），可以使用電子郵件登入。"
+ ],
+ "{p} 로그인": [
+  "{p} login",
+  "{p} 登录",
+  "{p} 登入"
+ ],
+ "{p} 연결을 해제하시겠습니까?": [
+  "Unlink {p}?",
+  "要解除 {p} 关联吗？",
+  "要解除 {p} 連結嗎？"
+ ],
+ "{p} 연결하기": [
+  "Link {p}",
+  "关联 {p}",
+  "連結 {p}"
+ ],
+ "중국(+86) 번호로는 인증 문자를 보낼 수 없습니다. 「이메일」로 로그인해 주세요.": [
+  "We can't send verification SMS to China (+86) numbers. Please log in with \"Email\".",
+  "无法向中国（+86）号码发送验证短信，请使用「邮箱」登录。",
+  "無法向中國（+86）號碼發送驗證簡訊，請使用「電子郵件」登入。"
+ ],
+ "오늘 인증 메일 발송량이 많아 일시 중단되었습니다. 내일 다시 시도해 주세요.": [
+  "Verification emails are paused for today due to high volume. Please try again tomorrow.",
+  "今日验证邮件发送量过多，已暂停发送，请明天再试。",
+  "今日驗證郵件發送量過多，已暫停發送，請明天再試。"
+ ],
+ "메일 발송에 실패했습니다. 주소를 확인하시고 잠시 후 다시 시도해 주세요.": [
+  "We couldn't send the email. Please check the address and try again shortly.",
+  "邮件发送失败，请确认地址后稍后再试。",
+  "郵件發送失敗，請確認地址後稍後再試。"
+ ],
+ "이메일 로그인 준비 중입니다. 휴대폰 번호로 로그인해 주세요.": [
+  "Email login is being prepared. Please log in with your mobile number.",
+  "邮箱登录准备中，请使用手机号码登录。",
+  "電子郵件登入準備中，請使用手機號碼登入。"
+ ],
+ "이 이메일은 이미 다른 회원이 쓰고 있습니다.": [
+  "This email is already used by another member.",
+  "该邮箱已被其他会员使用。",
+  "該電子郵件已被其他會員使用。"
+ ],
+ "{p} 로그인 시간이 초과되었습니다. 버튼을 다시 눌러 주세요.": [
+  "{p} login timed out. Please press the button again.",
+  "{p} 登录已超时，请重新点击按钮。",
+  "{p} 登入已逾時，請重新點擊按鈕。"
+ ],
+ "마지막 남은 로그인 방법은 해제할 수 없습니다. 다른 방법을 먼저 연결해 주세요.": [
+  "You can't remove your last login method. Please link another one first.",
+  "无法解除最后一个登录方式，请先关联其他方式。",
+  "無法解除最後一個登入方式，請先連結其他方式。"
+ ],
+ "이메일 주소를 확인해 주세요.": [
+  "Please check your email address.",
+  "请确认邮箱地址。",
+  "請確認電子郵件地址。"
+ ],
+ "메일이 오지 않으면": [
+  "If the email doesn't arrive,",
+  "如果没有收到邮件，",
+  "如果沒有收到郵件，"
+ ],
+ "주소 다시 입력": [
+  "re-enter address",
+  "重新输入地址",
+  "重新輸入地址"
+ ],
+ "인증번호를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.": [
+  "Code sent. Please check your inbox (including spam).",
+  "验证码已发送，请查看邮箱（包括垃圾邮件）。",
+  "驗證碼已發送，請查看信箱（包括垃圾郵件）。"
  ]
 };

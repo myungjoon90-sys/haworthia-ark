@@ -4,13 +4,42 @@
 <% if (kerr === 'used') { %><div class="okmsg warn"><%= t('이 카카오 계정은 이미 다른 회원과 연결되어 있습니다.') %></div>
 <% } else if (kerr === 'cancel') { %><div class="okmsg warn"><%= t('카카오 로그인이 취소되었습니다.') %></div>
 <% } else if (kerr === 'fail') { %><div class="okmsg warn"><%= t('카카오 로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.') %></div><% } %>
+<% var vn = via === 'line' ? 'LINE' : via === 'google' ? 'Google' : ''; %>
+<% if (o === 'linked' && vn) { %><div class="okmsg"><%= t('{p} 계정이 연결되었습니다. 다음부터 {p}로 로그인할 수 있습니다.', { p: vn }) %></div><% } %>
+<% if (oerr === 'used' && vn) { %><div class="okmsg warn"><%= t('이 {p} 계정은 이미 다른 회원과 연결되어 있습니다.', { p: vn }) %></div>
+<% } else if (oerr === 'cancel') { %><div class="okmsg warn"><%= t('로그인이 취소되었습니다.') %></div>
+<% } else if (oerr === 'fail') { %><div class="okmsg warn"><%= t('로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.') %></div><% } %>
 <div class="setlist">
   <div class="it"><span><%= t('닉네임') %></span><b><%= me.nick %></b></div>
-  <div class="it"><span><%= t('휴대폰 번호') %></span><b><%= phoneMasked %></b><small><%= t('로그인·본인 확인에만 사용되며 다른 회원에게 공개되지 않습니다.') %></small></div>
+  <% if (phoneMasked) { %><div class="it"><span><%= t('휴대폰 번호') %></span><b><%= phoneMasked %></b><small><%= t('로그인·본인 확인에만 사용되며 다른 회원에게 공개되지 않습니다.') %></small></div><% } %>
+  <% var lastOne = ways.length <= 1; %>
+  <% if (mailOn || emailMasked) { %>
+  <div class="it" id="emailrow"><span><%= t('이메일 로그인') %></span>
+    <% if (emailMasked) { %><b class="ok">✓ <%= emailMasked %></b>
+      <% if (!(lastOne && ways[0] === 'email')) { %><button class="btn line s" data-act="/api/me/unlink" data-body='{"what":"email"}' data-confirm="<%= t('이메일 연결을 해제하시겠습니까?') %>" data-go="reload"><%= t('연결 해제') %></button><% } %>
+    <% } else { %>
+      <button class="btn line s" type="button" id="emlink"><%= t('이메일 연결하기') %></button>
+      <div class="emlink" id="embox" style="display:none">
+        <input class="in" id="em_addr" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
+        <button class="btn s" type="button" id="em_send"><%= t('인증번호 받기') %></button>
+        <input class="in" id="em_code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" style="display:none;letter-spacing:4px">
+        <button class="btn gold s" type="button" id="em_ok" style="display:none"><%= t('확인') %></button>
+      </div>
+      <small><%= t('중국 본토처럼 문자가 오지 않는 곳에서는 이메일로 로그인할 수 있습니다.') %></small>
+    <% } %>
+  </div>
+  <% } %>
+  <% [['line', lineOn, lineLinked, 'LINE'], ['google', googleOn, googleLinked, 'Google']].forEach(function (x) { if (!(x[1] || x[2])) return; %>
+  <div class="it"><span><%= t('{p} 로그인', { p: x[3] }) %></span>
+    <% if (x[2]) { %><b class="ok">✓ <%= t('연결됨') %></b>
+      <% if (!(lastOne && ways[0] === x[0])) { %><button class="btn line s" data-act="/api/me/unlink" data-body='{"what":"<%= x[0] %>"}' data-confirm="<%= t('{p} 연결을 해제하시겠습니까?', { p: x[3] }) %>" data-go="reload"><%= t('연결 해제') %></button><% } %>
+    <% } else { %><a class="<%= x[0] %>btn sm" href="<%= B %>/auth/<%= x[0] %>?mode=link&next=<%= encodeURIComponent(B + '/settings') %>"><%= t('{p} 연결하기', { p: x[3] }) %></a><% } %>
+  </div>
+  <% }); %>
   <% if (kakaoOn || kakaoLinked) { %>
   <div class="it"><span><%= t('카카오 로그인') %></span>
     <% if (kakaoLinked) { %><b class="ok">✓ <%= t('연결됨') %></b>
-      <button class="btn line s" data-act="/api/me/kakao-unlink" data-confirm="<%= t('카카오 연결을 해제하시겠습니까? 해제 후에는 휴대폰 번호로 로그인합니다.') %>" data-go="reload"><%= t('연결 해제') %></button>
+      <% if (!(lastOne && ways[0] === 'kakao')) { %><button class="btn line s" data-act="/api/me/kakao-unlink" data-confirm="<%= t('카카오 연결을 해제하시겠습니까? 해제 후에는 휴대폰 번호로 로그인합니다.') %>" data-go="reload"><%= t('연결 해제') %></button><% } %>
     <% } else { %><a class="kakaobtn sm" href="<%= B %>/auth/kakao?mode=link&next=<%= encodeURIComponent(B + '/settings') %>"><%= t('카카오 연결하기') %></a><% } %>
   </div>
   <% } %>

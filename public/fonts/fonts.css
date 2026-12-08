@@ -1,0 +1,7 @@
+/* v37.0 (2026-12-08 사장님: 「중국 계통 손님이 메인 — 중국에서 접속이 어려운 글꼴은 안 되게」)
+   구글 글꼴(fonts.googleapis.com)은 중국 본토에서 막혀 화면이 멈춤 → 영문 글꼴은 우리 서버에서 직접
+   Playfair Display · Cormorant Garamond (SIL OFL 1.1, OFL-*.txt) — 라틴 글자만, 굵기 조절 가능한 한 파일씩 */
+@font-face{font-family:'Playfair Display';src:url('/fonts/playfair-latin.woff2') format('woff2');font-weight:400 900;font-style:normal;font-display:swap}
+@font-face{font-family:'Playfair Display';src:url('/fonts/playfair-latin-italic.woff2') format('woff2');font-weight:400 900;font-style:italic;font-display:swap}
+@font-face{font-family:'Cormorant Garamond';src:url('/fonts/cormorant-latin.woff2') format('woff2');font-weight:300 700;font-style:normal;font-display:swap}
+@font-face{font-family:'Cormorant Garamond';src:url('/fonts/cormorant-latin-italic.woff2') format('woff2');font-weight:300 700;font-style:italic;font-display:swap}

@@ -40,7 +40,8 @@
   <meta property="og:description" content="ARK PROJECT BY JIYANG · <%= 고유번호 %> · <%= 상태 %>" />
   <meta property="og:url" content="<%= pageUrl %>" />
   <% if (사진) { %><meta property="og:image" content="<%= 사진 %>" /><% } %>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500&family=Noto+Serif+KR:wght@300;400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/fonts/fonts.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;600&display=swap" media="print" onload="this.media='all'" />
   <style>
     /* ── 기본(그린) 팔레트 ── */
     :root { --g1:#1F4129; --g2:#122A18; --g3:#0C1F10; --gold:#D2AC55; --gold2:#E9D6A0; --ink:#F6F0DF; --sealA:#E8CE72; --sealB:#95762B; }
@@ -97,7 +98,7 @@
     .savebar button { background:linear-gradient(180deg, var(--sealA), var(--gold)); color:var(--g3); border:none; border-radius:10px; padding:13px 26px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit; letter-spacing:1px; }
     .savebar .s-hint { font-size:11px; color:var(--gold2); opacity:0.6; margin-top:8px; }
   </style>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="/js/html2canvas-1.4.1.min.js"></script>
 </head>
 <body class="grade-<%= gradeKey %>">
   <div class="lang-toggle"><button id="langBtn" type="button">中</button></div>

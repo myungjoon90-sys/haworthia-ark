@@ -6,7 +6,8 @@
   <title>회원 명부 입장 | ARK PROJECT BY JIYANG</title>
   <meta property="og:title" content="방주 회원 명부 · 회원 전용" />
   <meta property="og:description" content="방주 회원만 열람할 수 있는 명부입니다." />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,700;1,500&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+KR:wght@300;400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/fonts/fonts.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;600&display=swap" media="print" onload="this.media='all'" />
   <style>
     :root { --g1:#1F4129; --g2:#122A18; --gold:#D2AC55; --gold2:#E9D6A0; --line:rgba(210,172,85,0.3); }
     * { box-sizing:border-box; margin:0; padding:0; }
@@ -48,12 +49,29 @@
     </div>
     <% } else { %>
     <form class="panel" method="post" action="/members/enter">
-      <label>가입하신 휴대폰 번호</label>
-      <input type="tel" name="phone" placeholder="예: 01012345678" autocomplete="tel" />
-      <label>입장 암호 — 휴대폰 번호 뒤 4자리</label>
-      <input type="password" name="code" placeholder="예: 5678 (가입 번호의 마지막 4자리)" />
+      <label>가입하신 휴대폰 번호 <small style="opacity:.7">(해외 회원은 이메일)</small></label>
+      <input type="text" name="phone" id="gphone" placeholder="예: 01012345678 · name@qq.com" autocomplete="tel" />
+      <label id="gcodelbl">입장 암호 — 휴대폰 번호 뒤 4자리</label>
+      <input type="password" name="code" id="gcode" placeholder="예: 5678 (가입 번호의 마지막 4자리)" />
+      <%# v37.0 이메일 회원: 메일로 입장 번호 6자리 %>
+      <button type="button" id="gmail" style="display:none;margin-top:10px;background:transparent;border:1px solid var(--gold);color:var(--gold2)">✉️ 이메일로 입장 번호 받기</button>
+      <div id="gmsg" style="font-size:12px;color:var(--gold2);margin-top:8px"></div>
       <button type="submit">명부 열람하기</button>
     </form>
+    <script>
+    (function () {
+      var p = document.getElementById('gphone'), b = document.getElementById('gmail'), l = document.getElementById('gcodelbl'), c = document.getElementById('gcode'), m = document.getElementById('gmsg');
+      if (!p) return;
+      function upd() { var em = p.value.indexOf('@') > 0; b.style.display = em ? 'block' : 'none'; l.textContent = em ? '입장 번호 — 메일로 받은 6자리' : '입장 암호 — 휴대폰 번호 뒤 4자리'; c.placeholder = em ? '000000' : '예: 5678 (가입 번호의 마지막 4자리)'; }
+      p.addEventListener('input', upd);
+      b.addEventListener('click', function () {
+        b.disabled = true; m.textContent = '보내는 중…';
+        fetch('/members/code', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ phone: p.value.trim() }), credentials: 'same-origin' })
+          .then(function (r) { return r.json(); }).then(function (r) { b.disabled = false; m.textContent = r.ok ? '메일로 입장 번호를 보냈습니다. 5분 안에 입력해 주세요. (스팸함도 확인)' : (r.error || '보내지 못했습니다.'); if (r.ok) c.focus(); })
+          .catch(function () { b.disabled = false; m.textContent = '인터넷 연결을 확인해 주세요.'; });
+      });
+    })();
+    </script>
     <% } %>
 
     <% if (!(typeof closed !== 'undefined' && closed)) { %>

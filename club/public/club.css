@@ -1,5 +1,7 @@
 /* 로고 글씨 Cinzel (SIL OFL 1.1, fonts/OFL-Cinzel.txt) — 사장님 2026-12-05 B안. 라틴 글자만 잘라 넣음 */
 @font-face{font-family:'Cinzel';src:url('fonts/cinzel-latin.woff2') format('woff2');font-weight:400 900;font-style:normal;font-display:swap}
+/* v37.0 Playfair Display (SIL OFL 1.1, fonts/OFL-PlayfairDisplay.txt) — 구글 글꼴 대신 우리 서버 (중국 본토에서 구글이 막혀서) */
+@font-face{font-family:'Playfair Display';src:url('fonts/playfair-latin.woff2') format('woff2');font-weight:400 900;font-style:normal;font-display:swap}
 /* 하월시아 클럽 — 밝은 크림 바탕 + 방주의 짙은 초록·금색 */
 :root{
   --bg:#F5F1E6; --card:#FFFFFF; --ink:#1C261E; --sub:#68705F; --line:#E5DFCF;
@@ -573,6 +575,16 @@ html.ck-open,html.ck-open body{overflow:hidden;overscroll-behavior:none}
 /* ---- v32 카카오 로그인 · 설정 · 탈퇴 · 개인정보처리방침 ---- */
 .kakaobtn{display:flex;align-items:center;justify-content:center;gap:8px;background:#FEE500;color:rgba(0,0,0,.85);font-weight:800;font-size:15px;border-radius:12px;padding:13px 16px;margin:0 0 12px}
 .kakaobtn.sm{display:inline-flex;font-size:13px;padding:8px 14px;margin:0}
+/* v37.0 LINE · 구글 로그인 버튼 · 휴대폰/이메일 탭 */
+.linebtn,.googlebtn{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;font-size:15px;border-radius:12px;padding:13px 16px;margin:0 0 12px}
+.linebtn{background:#06C755;color:#fff}
+.googlebtn{background:#fff;color:#1f1f1f;border:1px solid #DADCE0}
+.linebtn.sm,.googlebtn.sm{display:inline-flex;font-size:13px;padding:8px 14px;margin:0}
+.ltabs{display:flex;gap:6px;margin:0 0 14px;background:var(--bg2,#F2F0EA);border-radius:12px;padding:4px}
+.ltabs button{flex:1;border:0;background:transparent;border-radius:9px;padding:9px 6px;font-size:14px;font-weight:700;color:var(--sub);cursor:pointer}
+.ltabs button.on{background:#fff;color:var(--ink,#222);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.emlink{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;width:100%}
+.emlink .in{flex:1 1 180px;min-width:0}
 .ordiv{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:12.5px;margin:4px 0 12px}
 .ordiv::before,.ordiv::after{content:'';flex:1;height:1px;background:var(--line)}
 .okmsg{background:#E8F3EA;color:#1F4129;border-radius:12px;padding:11px 13px;font-size:13.5px;margin:0 0 12px;line-height:1.6}
@@ -761,3 +773,14 @@ html.evpop-on{overflow:hidden}
 .bhead .bown a,.bhead .bown button{font-size:12.5px;font-weight:700;padding:5px 11px;border-radius:999px;border:1px solid #E6E0CF;background:#fff;color:#5b5440;text-decoration:none;font-family:inherit}
 .bhead .bown .dng{color:#C0392B}
 .card .body.bfirst{padding:4px 14px 12px;font-size:15.5px;line-height:1.75}
+
+/* v36.2 댓글 고치기 */
+.cmt .cedbox{margin-top:4px}
+.cmt .cedbox textarea{width:100%;box-sizing:border-box;font-size:14px;line-height:1.5;padding:9px 11px;border-radius:12px;border:1px solid var(--green);background:#FBFAF6;font-family:inherit;resize:none;color:var(--ink);display:block}
+.cmt .cedbtn{display:flex;justify-content:flex-end;gap:6px;margin-top:6px}
+.cmt .cedbtn button{border-radius:999px;padding:5px 14px;font-size:12.5px;font-weight:800;font-family:inherit;border:1px solid #E6E0CF;background:#fff;color:#5b5440}
+.cmt .cedbtn .save{background:var(--green);border-color:var(--green);color:#fff}
+.cmt .tx small .cedit{color:var(--sub)}
+
+/* v36.3 사진 올리는 칸: 남의 식물이면 출처 적기 안내 (흐리게) */
+.pick .srcnote{grid-column:1/-1;margin:-2px 2px 0;font-size:12px;line-height:1.5;color:var(--sub);opacity:.6;text-align:center}

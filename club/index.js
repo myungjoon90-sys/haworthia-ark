@@ -15,6 +15,7 @@ const multer = require('multer');
 const { openDb, tx, DAY } = require('./db');
 const T = require('./text');
 const I18N = require('./i18n');
+const mailer = (() => { try { return require('../lib/mailer'); } catch (e) { return { mailReady: () => false, normEmail: (x) => '', sendMail: async () => { throw new Error('no mailer'); } }; } })();   // v37.0 이메일 로그인
 const { makeNotify } = require('./notify');
 const { makeShop } = require('./shop');
 const { makeEvent } = require('./event');
@@ -23,7 +24,7 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-23';  // v36.0 브리더=작출자·대댓글·게시판 꾸미기·프로필 사진 (v35.8 club-21)
+const VERSION = 'club-27';  // v37.0 해외 손님 로그인 (이메일 · LINE · 구글) · 중국에서 막히는 글꼴 자체 보관 (v36.3 club-26)
 // (예전) const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----
@@ -198,7 +199,7 @@ function mountClub(app, deps) {
       ago: (ms) => I18N.timeAgo(ms, req.lang, T.ymd),
       spLabel: (x) => spLabel(x, req.lang),
       jsDict: jsDict(req.lang),
-      kakaoOn: kakaoOn(),
+      kakaoOn: kakaoOn(), lineOn: oauthOn('line'), googleOn: oauthOn('google'), mailOn: mailer.mailReady() || DEV,   // v37.0
     });
     try { res.locals.evPop = eventPop(req); res.locals.tfEv = tfOf(req.t); } catch (e) { res.locals.evPop = null; }
     next();
@@ -206,7 +207,7 @@ function mountClub(app, deps) {
   // 번역이 빠진 문장 모으기 (시험 모드에서 /club/_missing 으로 확인)
   const MISSING = DEV ? new Set() : null;
   // 화면 스크립트(club.js)에서 쓰는 문장
-  const JS_KEYS = ['사진을 열 수 없습니다.', '내용이 너무 깁니다. 2,000자까지 쓸 수 있습니다.', '이용약관 동의', '게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.', '이용약관 보기', '취소', '동의합니다',
+  const JS_KEYS = ['메일이 오지 않으면', '문자가 오지 않으면', '번호 다시 입력', '주소 다시 입력', '이메일 주소를 확인해 주세요.', '인증번호를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.', '중국(+86) 번호로는 인증 문자를 보낼 수 없습니다. 「이메일」로 로그인해 주세요.', '댓글을 입력해 주세요.', '사진을 열 수 없습니다.', '내용이 너무 깁니다. 2,000자까지 쓸 수 있습니다.', '이용약관 동의', '게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.', '이용약관 보기', '취소', '동의합니다',
     '불러오는 중…', '더 보기', '주소를 복사했습니다.', '실패했습니다.', '사진은 10장까지 올릴 수 있습니다.', '대표', '삭제',
     '{n}/10장', '새 식물 이름을 입력해 주세요.', '저장하는 중…', '저장', '사진 또는 내용을 입력해 주세요.', '올리는 중… {p}%', '등록', '서버 응답 오류',
     '인터넷 연결을 확인해 주세요.', '올리는 중…', '보내는 중…', '인증번호 받기', '시험 모드: 인증번호 {code}', '방주 멤버로 확인되었습니다 ✦',
@@ -1023,8 +1024,11 @@ function mountClub(app, deps) {
   r.get('/login', (req, res) => {
     const next = String(req.query.next || '');
     const k = readKakao(req.query.k) ? String(req.query.k) : '';
+    // v37.0 LINE·구글로 처음 온 분: 가입 표(s) + 어떤 방법(via) + 닉네임 추천(nm) → 바로 닉네임 칸
+    const sTok = readSignup(req.query.s) ? String(req.query.s) : '';
+    const via = sTok ? (['line', 'google'].includes(String(req.query.via)) ? String(req.query.via) : '') : '';
     page(res, 'login', { next: next.startsWith('/') && !next.startsWith('//') ? next : (req.B + '/'), defCountry: I18N.DEF_COUNTRY[req.lang] || '', title: '로그인',
-      kakaoTok: k, kerr: String(req.query.kerr || '') });
+      kakaoTok: k, kerr: String(req.query.kerr || ''), oerr: String(req.query.oerr || ''), sTok, via, nmHint: sTok ? T.checkNick(String(req.query.nm || '')).nick || '' : '' });
   });
   r.post('/logout', (req, res) => {
     if (req.sess) q('DELETE FROM sessions WHERE token=?').run(req.sess.token);
@@ -1096,17 +1100,22 @@ self.addEventListener('fetch',e=>{
   // 문자 인증 가입·로그인
   // =============================================================
   const hashCode = (phone, code) => crypto.createHmac('sha256', SECRET).update('club-sms:' + phone + ':' + code).digest('hex');
+  // 가입 표 (20분, 서명) — v37.0 이메일·LINE·구글 열쇠에 「.」 「:」 이 있어 base64 로 감쌈
+  //  열쇠 모양: 010… (한국 휴대폰) · +나라번호… (해외 휴대폰) · em:주소 (이메일) · line:… (LINE) · gg:… (구글)
   const signupToken = (phone) => {
     const exp = now() + 20 * 60 * 1000;
     const sig = crypto.createHmac('sha256', SECRET).update('club-signup:' + phone + ':' + exp).digest('hex').slice(0, 24);
-    return `${phone}.${exp}.${sig}`;
+    return `${Buffer.from(phone, 'utf8').toString('base64url')}.${exp}.${sig}`;
   };
   const readSignup = (tok) => {
-    const [phone, exp, sig] = String(tok || '').split('.');
-    if (!phone || !exp || !sig || now() > +exp) return '';
+    const [p64, exp, sig] = String(tok || '').split('.');
+    if (!p64 || !exp || !sig || now() > +exp) return '';
+    let phone = ''; try { phone = Buffer.from(p64, 'base64url').toString('utf8'); } catch (e) { return ''; }
     const want = crypto.createHmac('sha256', SECRET).update('club-signup:' + phone + ':' + exp).digest('hex').slice(0, 24);
-    return crypto.timingSafeEqual(Buffer.from(sig.padEnd(24)), Buffer.from(want)) ? phone : '';
+    return sig.length === 24 && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want)) ? phone : '';
   };
+  // 로그인 열쇠 → 어떤 방법인지 (휴대폰 열쇠가 아닌 회원은 방주 명부 대조·문자 안내를 하지 않음)
+  const keyKind = (k) => { k = String(k || ''); return k.startsWith('em:') ? 'email' : k.startsWith('line:') ? 'line' : k.startsWith('gg:') ? 'google' : k.startsWith('+') ? 'intl' : 'kr'; };
   // 카카오 회원번호를 휴대폰 확인 전까지 잠깐 들고 다니는 표 (20분, 서명)
   const KAKAO = {
     key: () => process.env.CLUB_KAKAO_REST_KEY || '', secret: () => process.env.CLUB_KAKAO_SECRET || '',
@@ -1130,6 +1139,8 @@ self.addEventListener('fetch',e=>{
   // 나라 + 번호 → 저장 열쇠 (한국 = 010…, 해외 = +나라번호 + 번호) · 보낼 번호 · 나라번호
   const CC = new Set(I18N.COUNTRIES.map((c) => c.code));
   function phoneOf(body) {
+    // v37.0 이메일로 받기 — { email } 이 오면 열쇠 em:주소
+    if (body.email != null && String(body.email).trim()) { const e = mailer.normEmail(body.email); return e ? { key: 'em:' + e, to: e, email: true } : null; }
     const cc = String(body.country || '82').replace(/\D/g, '') || '82';
     const raw = String(body.phone || '');
     if (raw.trim().startsWith('+')) {
@@ -1148,16 +1159,34 @@ self.addEventListener('fetch',e=>{
 
   r.post('/api/auth/send', async (req, res) => {
     const pk = phoneOf(req.body);
-    if (!pk) return fail(res, 400, '휴대폰 번호를 확인해 주세요.');
+    if (!pk) return fail(res, 400, req.body.email ? '이메일 주소를 확인해 주세요.' : '휴대폰 번호를 확인해 주세요.');
+    // v37.0 중국(+86) 번호는 문자 회사가 보낼 수 없음 (2025-12-05부터, 솔라피 안내) → 이메일로
+    if (!pk.email && pk.country === '86') return fail(res, 400, '중국(+86) 번호로는 인증 문자를 보낼 수 없습니다. 「이메일」로 로그인해 주세요.');
     const phone = pk.key;
     if (limited('sms60:' + phone, 1, 60 * 1000)) return fail(res, 429, '인증번호를 방금 보냈습니다. 1분 후 다시 시도해 주세요.');
     if (limited('smsH:' + phone, 5, 3600 * 1000)) return fail(res, 429, '1시간에 5회까지 보낼 수 있습니다. 잠시 후 다시 시도해 주세요.');
     if (limited('smsIP:' + req.ip, 15, 3600 * 1000)) return fail(res, 429, '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.');
     // 해외 문자는 비싸니 하루 전체 상한 (Railway 변수 CLUB_INTL_DAILY_MAX, 기본 100건)
     if (pk.intl && limited('intlDay', parseInt(process.env.CLUB_INTL_DAILY_MAX, 10) || 100, DAY)) return fail(res, 429, '오늘 해외 인증 문자 발송량이 많아 일시 중단되었습니다. 내일 다시 시도해 주세요.');
+    // v37.0 이메일 무료 요금제는 하루 100통 → 하루 전체 상한 (Railway 변수 CLUB_MAIL_DAILY_MAX, 기본 90통)
+    if (pk.email && limited('mailDay', parseInt(process.env.CLUB_MAIL_DAILY_MAX, 10) || 90, DAY)) return fail(res, 429, '오늘 인증 메일 발송량이 많아 일시 중단되었습니다. 내일 다시 시도해 주세요.');
     const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
     q('UPDATE sms_codes SET used=1 WHERE phone=? AND used=0').run(phone);
     q('INSERT INTO sms_codes(phone,code_hash,ip,created_at) VALUES(?,?,?,?)').run(phone, hashCode(phone, code), req.ip || '', now());
+    if (pk.email) {
+      if (mailer.mailReady()) {
+        try {
+          // 메일은 받는 분 화면 언어 + 영어·중국어를 같이 (중국 메일함에서 알아보기 쉽게)
+          await mailer.sendMail({ to: pk.to, subject: I18N.MAIL_TEXT.subject.replace('{code}', code), text: I18N.MAIL_TEXT.body.replace(/\{code\}/g, code) });
+        } catch (e) {
+          console.warn('[club] 인증 메일 실패:', e.message);
+          return fail(res, 502, '메일 발송에 실패했습니다. 주소를 확인하시고 잠시 후 다시 시도해 주세요.');
+        }
+        return res.json({ ok: true, sent_to: pk.to });
+      }
+      if (DEV) { console.log('[club] (시험) 메일 인증번호', pk.to, code); return res.json({ ok: true, dev_code: code, sent_to: pk.to }); }
+      return fail(res, 503, '이메일 로그인 준비 중입니다. 휴대폰 번호로 로그인해 주세요.');
+    }
     if (smsReady()) {
       try {
         // 한국 번호 = 한국어 / 해외 번호 = 영문 (솔라피 해외 SMS 는 「해외 발송 권한」 승인을 받아야 나간다)
@@ -1176,7 +1205,7 @@ self.addEventListener('fetch',e=>{
   });
 
   async function arkMemberCheck(u, force) {
-    if (!sheets.findApprovedByPhone || String(u.phone).startsWith('+')) return u; // 방주 명부는 한국 번호만
+    if (!sheets.findApprovedByPhone || keyKind(u.phone) !== 'kr') return u; // 방주 명부는 한국 번호만 (해외·이메일·LINE·구글 열쇠는 대조 안 함)
     if (!force && now() - (u.ark_checked_at || 0) < DAY) return u;
     try {
       const m = await withTimeout(sheets.findApprovedByPhone(u.phone), 5000);
@@ -1218,7 +1247,14 @@ self.addEventListener('fetch',e=>{
       return fail(res, 400, req.t('인증번호가 맞지 않습니다. ({n}번 남음)', { n: 4 - row.tries }));
     }
     q('UPDATE sms_codes SET used=1 WHERE id=?').run(row.id);
-    const u = q('SELECT * FROM users WHERE phone=?').get(phone);
+    // v37.0 설정에서 이메일을 연결해 두는 중이면 (로그인한 회원) → 그 회원에게 이메일을 이어 줌
+    if (pk.email && req.body.link && req.user) {
+      const other = q("SELECT id FROM users WHERE (email=? OR phone=?) AND id<>?").get(pk.to, phone, req.user.id);
+      if (other) return fail(res, 409, '이 이메일은 이미 다른 회원이 쓰고 있습니다.');
+      q('UPDATE users SET email=? WHERE id=?').run(pk.to, req.user.id);
+      return res.json({ ok: true, linked: 'email' });
+    }
+    const u = q('SELECT * FROM users WHERE phone=?').get(phone) || (pk.email ? q('SELECT * FROM users WHERE email=?').get(pk.to) : null);
     if (!u) return res.json({ ok: true, signup: signupToken(phone) });
     if (u.blocked) return fail(res, 403, '이용이 제한된 계정입니다. 운영자에게 문의해 주세요.');
     // 카카오로 처음 들어온 분: 이 번호의 계정에 카카오를 이어 둠 → 다음부터는 카카오 버튼만
@@ -1242,7 +1278,9 @@ self.addEventListener('fetch',e=>{
     if (!u) {
       const kid = readKakao(req.body.kakao);
       const kk = kid && !q('SELECT 1 FROM users WHERE kakao_id=?').get(kid) ? kid : '';
-      const info = q('INSERT INTO users(phone,nick,nick_key,created_at,kakao_id,terms_at) VALUES(?,?,?,?,?,?)').run(phone, n.nick, n.key, now(), kk, now());
+      const kind = keyKind(phone), rest = phone.replace(/^(em|line|gg):/, '');
+      const info = q('INSERT INTO users(phone,nick,nick_key,created_at,kakao_id,terms_at,email,line_id,google_id) VALUES(?,?,?,?,?,?,?,?,?)')
+        .run(phone, n.nick, n.key, now(), kk, now(), kind === 'email' ? rest : '', kind === 'line' ? rest : '', kind === 'google' ? rest : '');
       u = q('SELECT * FROM users WHERE id=?').get(Number(info.lastInsertRowid));
     } else if (!u.terms_at) q('UPDATE users SET terms_at=? WHERE id=?').run(now(), u.id);
     newSession(req, res, u.id, req.isAdmin);
@@ -1313,14 +1351,129 @@ self.addEventListener('fetch',e=>{
     res.redirect(req.B + '/login?k=' + encodeURIComponent(kakaoToken(kid)) + '&next=' + encodeURIComponent(st.n || req.B + '/'));
   });
 
+  // =============================================================
+  // v37.0 LINE · 구글 로그인 (2026-12-08 사장님: 「해외 바이어가 많고 중국 계통이 많다 — A·B·C 다 해줘」)
+  //  · LINE = 대만(인구 94%) · 구글 = 대만·홍콩·서양 (중국 본토에서는 둘 다 막혀 있음 → 중국 본토는 이메일)
+  //  · Railway 변수가 있어야 버튼이 보임
+  //      LINE : CLUB_LINE_CHANNEL_ID · CLUB_LINE_CHANNEL_SECRET   (LINE Developers 「LINE Login」 채널)
+  //      구글 : CLUB_GOOGLE_CLIENT_ID · CLUB_GOOGLE_CLIENT_SECRET (Google Cloud 「OAuth 클라이언트 ID」 · 웹 애플리케이션)
+  //  · 받는 것: 회원 식별값만 저장 (이름은 닉네임 추천에만 쓰고 저장 안 함 · 이메일은 요청 안 함) · 토큰 저장 안 함
+  //  · 처음 온 분은 휴대폰 없이 닉네임만 정하고 가입 (중국·대만 손님은 한국 휴대폰이 없어서)
+  //    이미 회원이면 원래 방법으로 로그인한 뒤 「⚙ 설정」에서 연결
+  // =============================================================
+  const env = (k, d) => String(process.env[k] || d || '').replace(/\/$/, '');
+  const OAUTH = {
+    line: {
+      label: 'LINE', col: 'line_id', prefix: 'line:', scope: 'profile openid',
+      id: () => env('CLUB_LINE_CHANNEL_ID'), secret: () => env('CLUB_LINE_CHANNEL_SECRET'),
+      authUrl: () => env('CLUB_LINE_AUTH', 'https://access.line.me') + '/oauth2/v2.1/authorize',
+      tokenUrl: () => env('CLUB_LINE_API', 'https://api.line.me') + '/oauth2/v2.1/token',
+      async me(tok) {
+        const r = await withTimeout(fetch(env('CLUB_LINE_API', 'https://api.line.me') + '/v2/profile', { headers: { Authorization: 'Bearer ' + tok } }), 8000);
+        const j = await r.json(); if (!r.ok || !j.userId) throw new Error('profile ' + r.status);
+        return { id: String(j.userId), name: String(j.displayName || '') };
+      },
+    },
+    google: {
+      label: 'Google', col: 'google_id', prefix: 'gg:', scope: 'openid profile',
+      id: () => env('CLUB_GOOGLE_CLIENT_ID'), secret: () => env('CLUB_GOOGLE_CLIENT_SECRET'),
+      authUrl: () => env('CLUB_GOOGLE_AUTH', 'https://accounts.google.com/o/oauth2/v2/auth'),
+      tokenUrl: () => env('CLUB_GOOGLE_TOKEN', 'https://oauth2.googleapis.com/token'),
+      async me(tok) {
+        const r = await withTimeout(fetch(env('CLUB_GOOGLE_API', 'https://openidconnect.googleapis.com') + '/v1/userinfo', { headers: { Authorization: 'Bearer ' + tok } }), 8000);
+        const j = await r.json(); if (!r.ok || !j.sub) throw new Error('userinfo ' + r.status);
+        return { id: String(j.sub), name: String(j.given_name || j.name || '') };
+      },
+    },
+  };
+  function oauthOn(p) { const o = OAUTH[p]; return !!(o && o.id() && o.secret()); }
+  const oauthRedirect = (req, p) => originOf(req) + req.B + '/auth/' + p + '/callback';
+  r.get('/auth/:prov(line|google)', (req, res) => {
+    const p = req.params.prov, o = OAUTH[p];
+    if (!oauthOn(p)) return res.redirect(req.B + '/login');
+    const mode = req.query.mode === 'link' && req.user ? 'link' : 'login';
+    const st = { p, s: crypto.randomBytes(16).toString('hex'), n: safeNext(req.query.next, req.B + '/'), m: mode };
+    const secure = String(req.headers['x-forwarded-proto'] || '').includes('https') || req.secure;
+    res.append('Set-Cookie', `club_os=${encodeURIComponent(JSON.stringify(st))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secure ? '; Secure' : ''}`);
+    const u = new URL(o.authUrl());
+    u.searchParams.set('response_type', 'code');
+    u.searchParams.set('client_id', o.id());
+    u.searchParams.set('redirect_uri', oauthRedirect(req, p));
+    u.searchParams.set('state', st.s);
+    u.searchParams.set('scope', o.scope);
+    if (p === 'google') u.searchParams.set('prompt', 'select_account');
+    res.redirect(u.toString());
+  });
+  r.get('/auth/:prov(line|google)/callback', async (req, res) => {
+    const p = req.params.prov, o = OAUTH[p];
+    let st = {};
+    try { st = JSON.parse(cookies(req).club_os || '{}'); } catch (e) { st = {}; }
+    res.append('Set-Cookie', 'club_os=x; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
+    const back = st.m === 'link' ? req.B + '/settings' : req.B + '/login';
+    if (!oauthOn(p) || st.p !== p || !st.s || st.s !== String(req.query.state || '')) return page(res, 'msg', { title: '다시 시도해 주세요', msg: req.t('{p} 로그인 시간이 초과되었습니다. 버튼을 다시 눌러 주세요.', { p: o.label }) });
+    if (req.query.error) return res.redirect(back + '?oerr=cancel&via=' + p);
+    let who;
+    try {
+      const body = new URLSearchParams({ grant_type: 'authorization_code', code: String(req.query.code || ''), redirect_uri: oauthRedirect(req, p), client_id: o.id(), client_secret: o.secret() });
+      const tr = await withTimeout(fetch(o.tokenUrl(), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body }), 8000);
+      const tj = await tr.json();
+      if (!tr.ok || !tj.access_token) throw new Error('token ' + tr.status + ' ' + (tj.error || ''));
+      who = await o.me(tj.access_token);
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(who.id)) throw new Error('bad id');
+    } catch (e) {
+      console.warn('[club] ' + o.label + ' 로그인 실패:', e.message);
+      return res.redirect(back + '?oerr=fail&via=' + p);
+    }
+    const found = q(`SELECT * FROM users WHERE ${o.col}=?`).get(who.id) || q('SELECT * FROM users WHERE phone=?').get(o.prefix + who.id);
+    if (st.m === 'link' && req.user) {
+      if (found && found.id !== req.user.id) return res.redirect(req.B + '/settings?oerr=used&via=' + p);
+      q(`UPDATE users SET ${o.col}=? WHERE id=?`).run(who.id, req.user.id);
+      return res.redirect(req.B + '/settings?o=linked&via=' + p);
+    }
+    if (found) {
+      if (found.blocked) return page(res, 'msg', { title: '이용 제한', msg: '이용이 제한된 계정입니다. 운영자에게 문의해 주세요.' });
+      if (!found[o.col]) q(`UPDATE users SET ${o.col}=? WHERE id=?`).run(who.id, found.id);
+      newSession(req, res, found.id, req.isAdmin);
+      return res.redirect(st.n || req.B + '/');
+    }
+    // 처음 온 분 → 닉네임만 정하고 가입 (가입 표 20분)
+    const nm = T.checkNick(String(who.name || '').replace(/\s+/g, '')).nick || '';
+    res.redirect(req.B + '/login?s=' + encodeURIComponent(signupToken(o.prefix + who.id)) + '&via=' + p + '&nm=' + encodeURIComponent(nm) + '&next=' + encodeURIComponent(st.n || req.B + '/'));
+  });
+  // 로그인 방법 끊기 — 마지막 남은 방법은 못 끊음 (그러면 다시 못 들어오니까)
+  function loginWays(u) {
+    const w = [];
+    if (keyKind(u.phone) === 'kr' || keyKind(u.phone) === 'intl') w.push('phone');
+    if (u.kakao_id) w.push('kakao');
+    if (u.line_id) w.push('line');
+    if (u.google_id) w.push('google');
+    if (u.email) w.push('email');
+    return w;
+  }
+  r.post('/api/me/unlink', (req, res) => {
+    if (!needUser(req, res)) return;
+    const what = String(req.body.what || '');
+    const col = { kakao: 'kakao_id', line: 'line_id', google: 'google_id', email: 'email' }[what];
+    if (!col) return fail(res, 400, '잘못된 요청입니다.');
+    const u = q('SELECT * FROM users WHERE id=?').get(req.user.id);
+    const ways = loginWays(u);
+    if (ways.length <= 1 && ways.includes(what)) return fail(res, 400, '마지막 남은 로그인 방법은 해제할 수 없습니다. 다른 방법을 먼저 연결해 주세요.');
+    q(`UPDATE users SET ${col}='' WHERE id=?`).run(u.id);
+    res.json({ ok: true });
+  });
+
   // ---- ⚙ 설정 (휴대폰 번호 · 카카오 연결 · 개인정보처리방침 · 탈퇴) ----
   r.get('/settings', (req, res) => {
     if (!req.user) return loginRedirect(req, res);
     const blockedUsers = q('SELECT u.nick, b.created_at FROM blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC').all(req.user.id);
-    page(res, 'settings', { title: '설정', phoneMasked: T.maskPhone(req.user.phone), kakaoLinked: !!req.user.kakao_id, k: String(req.query.k || ''), kerr: String(req.query.kerr || ''), blockedUsers });
+    const kind = keyKind(req.user.phone);
+    page(res, 'settings', { title: '설정', phoneMasked: (kind === 'kr' || kind === 'intl') ? T.maskPhone(req.user.phone) : '', kakaoLinked: !!req.user.kakao_id, k: String(req.query.k || ''), kerr: String(req.query.kerr || ''), blockedUsers,
+      lineLinked: !!req.user.line_id, googleLinked: !!req.user.google_id, emailMasked: req.user.email ? T.maskEmail(req.user.email) : '', o: String(req.query.o || ''), oerr: String(req.query.oerr || ''), via: String(req.query.via || ''), ways: loginWays(req.user) });
   });
   r.post('/api/me/kakao-unlink', (req, res) => {
     if (!needUser(req, res)) return;
+    const ways = loginWays(q('SELECT * FROM users WHERE id=?').get(req.user.id));
+    if (ways.length <= 1 && ways.includes('kakao')) return fail(res, 400, '마지막 남은 로그인 방법은 해제할 수 없습니다. 다른 방법을 먼저 연결해 주세요.');
     q("UPDATE users SET kakao_id='' WHERE id=?").run(req.user.id);
     res.json({ ok: true });
   });
@@ -1353,8 +1506,9 @@ self.addEventListener('fetch',e=>{
       q('DELETE FROM plants WHERE user_id=?').run(uid);
       q('DELETE FROM nick_history WHERE user_id=?').run(uid);
       q('DELETE FROM reports WHERE user_id=?').run(uid);
-      const u = q('SELECT phone FROM users WHERE id=?').get(uid);
+      const u = q('SELECT phone, email FROM users WHERE id=?').get(uid);
       if (u) q('DELETE FROM sms_codes WHERE phone=?').run(u.phone);
+      if (u && u.email) q('DELETE FROM sms_codes WHERE phone=?').run('em:' + u.email);   // v37.0 이메일 인증 기록도
       q('DELETE FROM sessions WHERE user_id=?').run(uid);
       q('DELETE FROM users WHERE id=?').run(uid);
       // 이벤트: 빼기 목록·마감 결과에서도 지움
@@ -1438,6 +1592,7 @@ self.addEventListener('fetch',e=>{
       const ph = T.normPhone ? T.normPhone(who) : who.replace(/\D/g, '');
       u = q('SELECT * FROM users WHERE phone=? OR phone=? LIMIT 1').get(ph, who.replace(/\D/g, '')) || null;
     }
+    if (!u && who.includes('@')) { const e = mailer.normEmail(who); if (e) u = q('SELECT * FROM users WHERE email=? OR phone=? LIMIT 1').get(e, 'em:' + e) || null; }   // v37.0 이메일로도
     return u;
   }
   r.post('/api/admin/staff', async (req, res) => {
@@ -1702,8 +1857,10 @@ self.addEventListener('fetch',e=>{
     const p = q('SELECT id, user_id FROM posts p WHERE id=? AND p.hidden=0 AND p.deleted=0').get(parseInt(req.params.id, 10));   // v35.8 게시판 글도 (좋아요·댓글)
     if (!p) return fail(res, 404, '게시물이 없습니다.');
     if (isBlocked(p.user_id, req.user.id)) return fail(res, 403, '이 게시물에는 댓글을 등록할 수 없습니다.');
-    const body = String(req.body.body || '').trim().slice(0, 500);
+    // v36.1 (2026-12-08 사장님: 「댓글을 길게 썼더니 지워지는데, 제한 없애줘」) 500자에서 몰래 잘리던 것 → 10,000자(사실상 없음) · 넘으면 자르지 않고 안내
+    const body = String(req.body.body || '').trim();
     if (!body) return fail(res, 400, '댓글을 입력해 주세요.');
+    if (body.length > 10000) return fail(res, 400, '댓글이 너무 깁니다. 10,000자까지 쓸 수 있습니다.');
     // v35.2 100 → 1,000 (사실상 없음, 기계적 도배만 막음)
     if (limited('cmt:' + req.user.id, 1000, DAY)) return fail(res, 429, '짧은 시간에 너무 많은 댓글이 등록되었습니다. 내일 다시 시도해 주세요.');
     // v36.0 대댓글 — parent_id 가 있으면 그 댓글의 맨 위 댓글 아래에 (1단) · 답글 받는 사람에게 알림
@@ -1720,6 +1877,18 @@ self.addEventListener('fetch',e=>{
     if (toUser) notify.add(toUser, 'reply', { actor: req.user.id, post: p.id, comment: cid, ukey: `rp:${cid}` });
     if (p.user_id !== toUser) notify.add(p.user_id, 'comment', { actor: req.user.id, post: p.id, comment: cid, ukey: `cmt:${cid}` });
     res.json({ ok: true, id: cid });
+  });
+
+  // v36.2 (2026-12-08 사장님: 「댓글 수정이 안 돼. 왜 이래」 — 원래 없던 기능) 내 댓글 고치기 · 「수정됨」 표시
+  r.post('/api/comments/:id/edit', (req, res) => {
+    if (!needUser(req, res)) return;
+    const c = q('SELECT * FROM comments WHERE id=? AND deleted=0').get(parseInt(req.params.id, 10));
+    if (!c || c.user_id !== req.user.id) return fail(res, 404, '본인의 댓글이 아닙니다.');
+    const body = String(req.body.body || '').trim();
+    if (!body) return fail(res, 400, '댓글을 입력해 주세요.');
+    if (body.length > 10000) return fail(res, 400, '댓글이 너무 깁니다. 10,000자까지 쓸 수 있습니다.');
+    if (body !== c.body) q('UPDATE comments SET body=?, edited_at=? WHERE id=?').run(body, now(), c.id);
+    res.json({ ok: true, id: c.id });
   });
 
   r.post('/api/comments/:id/delete', (req, res) => {
@@ -1945,7 +2114,7 @@ self.addEventListener('fetch',e=>{
         const row = await withTimeout(sheets.findRoyalByNumber(id), 8000);
         if (row) {
           info = { 고유번호: id, 품종명: row.이름미리보기 || '', 등급: '', 출처: '등급 시트(' + row._sheet + ')' };
-          if (T.digits(row.제출자연락처) && T.digits(row.제출자연락처) === req.user.phone) { auto = true; how = '정품 등록 번호 일치'; }
+          { const z = (x) => T.digits(x).replace(/^0+/, ''); if (keyKind(req.user.phone) === 'kr' && z(row.제출자연락처) && z(row.제출자연락처) === z(req.user.phone)) { auto = true; how = '정품 등록 번호 일치'; } }   // v37.0 시트 연락처 앞 0 이 빠져 있어도
         }
       }
     } catch (e) {
@@ -2291,7 +2460,9 @@ self.addEventListener('fetch',e=>{
 
   // 방주 가입 신청(/join)에서 쓰는 것: 휴대폰 번호로 클럽 활동 확인
   function statsByPhone(phone) {
-    const u = q('SELECT * FROM users WHERE phone=?').get(T.normPhone(phone));
+    // v37.0 방주 가입을 이메일로 신청한 해외 손님 → 클럽도 이메일로 찾음
+    const em = mailer.normEmail(phone);
+    const u = em ? (q('SELECT * FROM users WHERE email=?').get(em) || q('SELECT * FROM users WHERE phone=?').get('em:' + em)) : q('SELECT * FROM users WHERE phone=?').get(T.normPhone(phone));
     if (!u) return { found: false, posts: 0, comments: 0, tier: tierOf({}) };
     withTiers([u]);
     return { found: true, nick: u.nick, posts: u.act.posts, comments: u.act.comments, tier: u.tier, ark: !!u.tier.ark, blocked: !!u.blocked };
