@@ -29,6 +29,20 @@
     .empty { text-align:center; padding:36px 0; font-size:13.5px; color:var(--gold-soft); opacity:0.8; }
     .wrap { max-width:1100px !important; margin:0 auto; }
     /* v36.4 목록에서 못 찾은 제출 검토 */
+    /* v37.3 승인 목록 수정·삭제 */
+    .s .acts button.ed, .s .acts button.del { font-size:12.5px; padding:9px 12px; border-radius:9px; background:transparent; cursor:pointer; font-family:inherit; }
+    .s .acts button.ed { border:1px solid rgba(212,175,55,0.45); color:var(--gold-soft); }
+    .s .acts button.del { border:1px solid rgba(220,100,100,0.55); color:#F2C6C6; }
+    .s .acts form { display:inline; margin:0; }
+    .edf { display:none; flex-basis:100%; gap:8px; flex-wrap:wrap; align-items:flex-end; border-top:1px dashed var(--line); padding-top:12px; margin-top:4px; }
+    .edf.on { display:flex; }
+    .edf label { display:flex; flex-direction:column; gap:4px; font-size:11.5px; color:var(--gold-soft); }
+    .edf input { background:rgba(0,0,0,0.3); border:1px solid var(--line); color:#fff; border-radius:8px; padding:9px 10px; font-size:13.5px; min-width:120px; }
+    .edf input.code { width:130px; min-width:0; text-transform:uppercase; }
+    .edf button { font-size:13px; padding:10px 14px; border-radius:9px; border:0; font-weight:700; cursor:pointer; background:linear-gradient(180deg,#E6C75A,#D4AF37); color:#10220f; }
+    .edf button.cx { background:transparent; border:1px solid var(--line); color:var(--gold-soft); font-weight:400; }
+    .edf .eh { flex-basis:100%; font-size:11.5px; color:var(--gold-soft); opacity:.8; }
+    .undo { display:inline-block; margin-left:10px; font-size:12.5px; padding:6px 12px; border-radius:8px; border:1px solid rgba(123,201,143,0.6); background:transparent; color:#BFE8C8; cursor:pointer; }
     .flash { margin-bottom:14px; padding:12px 15px; border-radius:10px; font-size:13.5px; background:rgba(123,201,143,0.14); border:1px solid rgba(123,201,143,0.5); }
     .rv { margin-bottom:22px; padding:14px 15px; border-radius:12px; background:rgba(230,140,60,0.08); border:1px solid rgba(230,160,80,0.5); }
     .rv .qh { color:#FFD6A8; }
@@ -45,6 +59,12 @@
   </style>
 </head>
 <body>
+  <%
+    // v37.2 (2026-12-08 사장님: 「G0228 인데 왜 229? (적)은 뭐야?」) — 시트 탭 이름(70~골드(적))·시트 줄 번호 대신 「골드 G0228」 로
+    function gname(tab) { tab = String(tab || ''); var k = ['골드', '로얄', '녹박', '적박'].filter(function (x) { return tab.indexOf(x) >= 0; })[0]; return k || tab; }
+    // 시트에 숫자로 들어가 앞 0 이 빠진 번호(10……) → 010-…… 로 보여 줌 · 이메일은 그대로
+    function ph(v) { v = String(v || ''); if (v.indexOf('@') > 0) return v; var d = v.replace(/[^0-9]/g, ''); if (/^1\d{9}$/.test(d)) d = '0' + d; return /^01\d{8,9}$/.test(d) ? d.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3') : v; }
+  %>
   <div class="wrap">
     <%- include('partials/nav', { active: 'submissions', grades: grades }) %>
     <h1>정품 등록 제출 승인</h1>
@@ -54,7 +74,7 @@
     </div>
 
     <% if (error) { %><div class="err">⚠️ <%= error %></div><% } %>
-    <% if (typeof flash !== 'undefined' && flash) { %><div class="flash"><%= flash %></div><% } %>
+    <% if (typeof flash !== 'undefined' && flash) { %><div class="flash"><%= flash %><% if (typeof canUndo !== 'undefined' && canUndo) { %><form method="post" action="/admin/submissions/undo" style="display:inline"><button class="undo" type="submit">↩ 되돌리기</button></form><% } %></div><% } %>
     <%# v36.4 (2026-12-08 사장님: 「불일치 뜬 사람들은… 일단 업로드 되고 검토하는 것으로」) — 목록에서 바로 못 찾은 제출 %>
     <% if (typeof unmatched !== 'undefined' && unmatched.length) { var autoN = unmatched.filter(function (u) { return u.auto && !u.auto.taken; }).length; %>
     <div class="rv">
@@ -67,15 +87,15 @@
         <div class="thumb"><% if (u.사진) { %><a href="<%= u.사진 %>" target="_blank"><img src="<%= u.사진 %>" alt="" /></a><% } %></div>
         <div style="flex:1;min-width:220px">
           <div class="num"><%= u.입력넘버 %><span class="vn"><%= u.품종명 %></span></div>
-          <div class="meta"><%= u.성함 %> · <%= u.연락처 %> · <%= u.제출일시 %><% if (!u.사진) { %> · 사진은 받은 문자의 링크로 확인<% } %></div>
+          <div class="meta"><%= u.성함 %> · <%= ph(u.연락처) %> · <%= u.제출일시 %><% if (!u.사진) { %> · 사진은 받은 문자의 링크로 확인<% } %></div>
           <div class="sug">
             <% if (u.auto) { %>
             <form method="post" action="/admin/submissions/link"><input type="hidden" name="logRow" value="<%= u.logRow %>"><input type="hidden" name="tab" value="<%= u.auto.tab %>"><input type="hidden" name="row" value="<%= u.auto.rowNumber %>">
-              <button class="best" type="submit"<%= u.auto.taken ? ' disabled title="이미 다른 분 등록이 있는 줄"' : '' %>>→ <%= u.auto.code %> <%= u.auto.name %><br/><small><%= u.auto.number %> · <%= u.auto.tab %> <%= u.auto.rowNumber %>행<%= u.auto.taken ? ' · 다른 분 등록이 이미 있음' : (u.auto.same ? ' · 같은 분이 이미 등록함' : '') %></small></button></form>
+              <button class="best" type="submit"<%= u.auto.taken ? ' disabled title="이미 다른 분 등록이 있는 줄"' : '' %>>→ <%= u.auto.code %> <%= u.auto.name %><br/><small><%= u.auto.number %> · <%= gname(u.auto.tab) %><%= u.auto.taken ? ' · 다른 분 등록이 이미 있음' : (u.auto.same ? ' · 같은 분이 이미 등록함' : '') %></small></button></form>
             <% } %>
             <% (u.suggestions || []).forEach(function (g) { %>
             <form method="post" action="/admin/submissions/link"><input type="hidden" name="logRow" value="<%= u.logRow %>"><input type="hidden" name="tab" value="<%= g.tab %>"><input type="hidden" name="row" value="<%= g.rowNumber %>">
-              <button type="submit"<%= g.taken ? ' disabled' : '' %>><%= g.code || (g.rowNumber + '행') %> <%= g.name %><br/><small><%= g.why %> · <%= g.tab %> <%= g.rowNumber %>행<%= g.taken ? ' · 다른 분 등록이 이미 있음' : (g.same ? ' · 같은 분이 이미 등록함' : '') %></small></button></form>
+              <button type="submit"<%= g.taken ? ' disabled' : '' %>><%= g.code || (gname(g.tab) + ' 줄') %> <%= g.name %><br/><small><%= g.why %> · <%= gname(g.tab) %><%= g.taken ? ' · 다른 분 등록이 이미 있음' : (g.same ? ' · 같은 분이 이미 등록함' : '') %></small></button></form>
             <% }); %>
             <form method="post" action="/admin/submissions/dismiss" onsubmit="return confirm('연결하지 않고 검토 목록에서 뺄까요? (제출로그에는 남습니다)')"><input type="hidden" name="logRow" value="<%= u.logRow %>"><button class="dis" type="submit">연결 안 함 (빼기)</button></form>
           </div>
@@ -114,16 +134,35 @@
     <div class="s">
       <div class="thumb"><% if (x.사진) { %><a href="<%= x.사진 %>" target="_blank"><img src="<%= x.사진 %>" alt="" /></a><% } %></div>
       <div>
-        <div class="num"><%= x.넘버 %><% if (x.품종) { %><span class="vn"><%= x.품종 %></span><% } %><span class="tab"><%= x.탭 %> <%= x.행 %>행</span></div>
-        <div class="meta"><%= x.제출자명 %> · <%= x.연락처 %> · <%= x.제출일 %></div>
+        <div class="num"><%= x.넘버 %><% if (x.품종) { %><span class="vn"><%= x.품종 %></span><% } %><span class="tab"><%= gname(x.탭) %><%= x.코드 ? ' ' + x.코드 : '' %></span></div>
+        <div class="meta"><%= x.제출자명 %> · <%= ph(x.연락처) %> · <%= x.제출일 %></div>
       </div>
       <div class="acts">
         <% if (x.사진) { %><a class="photo" href="<%= x.사진 %>" target="_blank">사진 크게 보기</a><% } %>
-        <a class="go" href="/admin/new?num=<%= encodeURIComponent(x.넘버) %>&owner=<%= encodeURIComponent(x.제출자명) %>&phone=<%= encodeURIComponent(x.연락처) %>">승인 · 보증서 발급 →</a>
+        <button class="ed" type="button" data-edit>✏️ 수정</button>
+        <form method="post" action="/admin/submissions/delete" onsubmit="return confirm('<%= (x.코드 || x.넘버).replace(/'/g, '') %> <%= String(x.품종 || '').replace(/'/g, '') %> — <%= String(x.제출자명).replace(/'/g, '') %> 님의 등록을 지울까요?\n\n라벨 줄은 그대로 남고 「아직 등록 안 됨」으로 돌아갑니다. (지운 뒤 바로 「되돌리기」 가능)')">
+          <input type="hidden" name="tab" value="<%= x.탭 %>"><input type="hidden" name="row" value="<%= x.행 %>"><input type="hidden" name="who" value="<%= x.제출자명 %>"><input type="hidden" name="label" value="<%= gname(x.탭) %> <%= x.코드 || x.넘버 %> <%= x.품종 || '' %>">
+          <button class="del" type="submit">🗑 삭제</button>
+        </form>
+        <a class="go" href="/admin/new?num=<%= encodeURIComponent(x.넘버) %>&owner=<%= encodeURIComponent(x.제출자명) %>&phone=<%= encodeURIComponent(ph(x.연락처)) %>">승인 · 보증서 발급 →</a>
       </div>
+      <form class="edf" method="post" action="/admin/submissions/edit">
+        <input type="hidden" name="tab" value="<%= x.탭 %>"><input type="hidden" name="row" value="<%= x.행 %>"><input type="hidden" name="who" value="<%= x.제출자명 %>"><input type="hidden" name="code0" value="<%= x.코드 || x.넘버 %>">
+        <label>성함<input name="name" value="<%= x.제출자명 %>" required maxlength="40"></label>
+        <label>연락처 (해외는 이메일)<input name="phone" value="<%= ph(x.연락처) %>" required></label>
+        <label>라벨 번호<input class="code" name="code" value="<%= x.코드 || x.넘버 %>"></label>
+        <button type="submit">저장</button><button class="cx" type="button" data-edit>취소</button>
+        <div class="eh">라벨 번호를 바꾸면 (예: G0228 → G0229) 그 줄로 옮겨 갑니다. 옮길 줄에 다른 분 등록이 있으면 옮기지 않습니다.</div>
+      </form>
     </div>
     <% }); %>
     <% if (!subs.length) { %><div class="empty">확인 대기 중인 제출이 없습니다. ✦</div><% } %>
   </div>
+  <script>
+  // v37.3 ✏️ 수정 → 그 카드 아래 고치는 칸 열기/닫기
+  document.querySelectorAll('[data-edit]').forEach(function (b) {
+    b.addEventListener('click', function () { var f = b.closest('.s').querySelector('.edf'); f.classList.toggle('on'); if (f.classList.contains('on')) f.querySelector('input[name=name]').focus(); });
+  });
+  </script>
 </body>
 </html>

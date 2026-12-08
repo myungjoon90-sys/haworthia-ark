@@ -24,7 +24,7 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-27';  // v37.0 해외 손님 로그인 (이메일 · LINE · 구글) · 중국에서 막히는 글꼴 자체 보관 (v36.3 club-26)
+const VERSION = 'club-28';  // v37.4 글쓰기 식물 선택 두 줄 · ＋새 식물 왼쪽 (v37.0 club-27 해외 로그인)
 // (예전) const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----

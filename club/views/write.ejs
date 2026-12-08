@@ -29,10 +29,11 @@
 
   <% if (!BD) { %>
   <label class="f"><%= t('식물 선택') %> <span style="font-weight:400;color:var(--sub)">— <%= t('선택하면 내 온실에 성장 기록으로 저장됩니다') %></span></label>
-  <div class="plpick">
+  <%# v37.4 (2026-12-08 사장님: 「식물 선택을 두 줄로 · ＋새 식물은 왼쪽 끝에」) — 두 줄로 옆으로 넘김 %>
+  <div class="plpick two" id="plpick">
+    <button type="button" data-id="new" class="newpl">＋ <%= t('새 식물') %></button>
     <button type="button" data-id="" class="<%= !pick ? 'on' : '' %>"><%= t('선택 안 함') %></button>
     <% plants.forEach(function (p) { %><button type="button" data-id="<%= p.id %>" data-tag="<%= p.tag_key %>" class="<%= pick === p.id ? 'on' : '' %>"><%= p.cert_status === 'ok' ? '🛡' : '🌱' %> <%= p.name %></button><% }); %>
-    <button type="button" data-id="new">＋ <%= t('새 식물') %></button>
   </div>
   <div id="newplant" style="display:none;margin-top:8px">
     <input class="in" id="newplantname" maxlength="40" placeholder="<%= t('예: 미카엘의 심장 1호 · 콤포트 큰 촉') %>">

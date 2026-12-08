@@ -81,14 +81,13 @@
         <% if (!list.rows.length) { %><div class="empty">내역이 없습니다.</div>
         <% } else if (show === 'reg') { %>
         <div class="tbl"><table>
-          <tr><th>등급</th><th>넘버 · 품종</th><th>손님</th><th>등록일</th><th>상태</th><th>시트 줄</th></tr>
+          <tr><th>등급</th><th>넘버 · 품종</th><th>손님</th><th>등록일</th><th>상태</th></tr>
           <% list.rows.forEach(function (r) { %><tr>
             <td class="nw"><%= r.등급 %></td>
             <td><% if (r.넘버) { %><a href="/verify?n=<%= encodeURIComponent(r.넘버) %>" target="_blank"><%= r.넘버 %></a><% } else { %>—<% } %><span class="sub"><%= r.품종 %></span></td>
             <td class="nw"><%= r.성함 %><span class="sub"><%= ph(r.연락처) %></span></td>
             <td class="nw"><%= r.날짜 %></td>
             <td><span class="tag <%= stTag(r.상태) %>"><%= r.상태 || '—' %></span></td>
-            <td class="nw"><%= r.행 %>행</td>
           </tr><% }); %>
         </table></div>
         <% } else if (show === 'week' || show === 'wait') { %>

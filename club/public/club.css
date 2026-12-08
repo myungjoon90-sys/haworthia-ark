@@ -302,6 +302,10 @@ label.f{display:block;font-size:13px;font-weight:700;margin:14px 0 6px}
 .plpick{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
 .plpick button{white-space:nowrap;font-size:13px;font-weight:700;padding:8px 13px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--ink)}
 .plpick button.on{background:var(--green);color:#fff;border-color:var(--green)}
+/* v37.4 식물 선택: 두 줄로 옆으로 넘김 · ＋새 식물은 맨 왼쪽 위 */
+.plpick.two{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:max-content;gap:7px;justify-content:start}
+.plpick button.newpl{border:1.5px dashed var(--green);color:var(--green)}
+.plpick button.newpl.on{border-style:solid;color:#fff}
 
 /* 댓글 */
 .cmts{padding:4px 14px 14px}

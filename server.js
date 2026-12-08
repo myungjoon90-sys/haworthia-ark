@@ -459,12 +459,79 @@ app.get('/admin/submissions', requireLogin, async (req, res) => {
   const flash = String(req.query.m || '').slice(0, 200);
   try {
     const subs = await sheets.listPendingSubmissions();
-    res.render('submissions', { subs, unmatched, flash, grades: Object.keys(sheets.GRADE_TABS), error: null, q: sheetQueueView(req) });
+    res.render('submissions', { subs, unmatched, flash, grades: Object.keys(sheets.GRADE_TABS), error: null, q: sheetQueueView(req), canUndo: req.query.undo === '1' && !!req.session.subUndo });
   } catch (err) {
     console.error(err);
-    res.render('submissions', { subs: [], unmatched, flash, grades: Object.keys(sheets.GRADE_TABS), error: korErr(err), q: sheetQueueView(req) });
+    res.render('submissions', { subs: [], unmatched, flash, grades: Object.keys(sheets.GRADE_TABS), error: korErr(err), q: sheetQueueView(req), canUndo: false });
   }
 });
+// =============================================================
+// v37.3 (2026-12-08 사장님: 「여기서 잘못 올린 건 삭제/수정할 수 있게」) — 승인 목록(확인대기) 줄
+//  · 삭제: 그 줄의 등록 칸(K~O)만 비움 → 라벨 줄은 그대로 남고 「아직 등록 안 됨」으로 돌아감 · 바로 「되돌리기」 가능
+//  · 수정: 성함 · 연락처 · 라벨 번호(G0228 · RG0506) — 번호를 바꾸면 그 줄로 옮김 (옮길 줄에 다른 분 등록이 있으면 막음)
+//  · 「확인대기」 줄만 (정품 인증이 끝난 줄은 건드리지 않음) · 화면에 보였던 이름과 시트가 다르면 막음 (그사이 바뀐 줄 보호)
+// =============================================================
+async function pendingRowFor(tab, rowNumber, who) {
+  if (!tab || !(rowNumber > 1)) throw new Error('줄 정보가 없습니다. 새로고침해 주세요.');
+  const cur = await sheets.readRecordRow(tab, rowNumber);
+  if (!/확인대기/.test(cur.등록상태)) throw new Error('이 줄은 이미 「확인대기」가 아닙니다 (승인됐거나 바뀜). 새로고침해 주세요.');
+  if (String(who || '').trim() !== cur.제출자명) throw new Error(`그사이 시트의 이 줄이 바뀌었습니다 (지금 이름: ${cur.제출자명 || '없음'}). 새로고침해 주세요.`);
+  return cur;
+}
+app.post('/admin/submissions/delete', requireLogin, async (req, res) => {
+  try {
+    const tab = String(req.body.tab || ''), row = parseInt(req.body.row, 10);
+    const cur = await pendingRowFor(tab, row, req.body.who);
+    await sheets.clearRecordRow(tab, row);
+    req.session.subUndo = { tab, row, rec: cur, at: Date.now() };
+    console.log(`[승인 목록] 운영자 삭제 ${tab} ${row} (${cur.제출자명})`);
+    res.redirect('/admin/submissions?m=' + encodeURIComponent(`🗑 ${String(req.body.label || '').slice(0, 60)} — ${cur.제출자명} 님의 등록을 지웠습니다 (라벨 줄은 그대로 · 아직 등록 안 된 상태로).`) + '&undo=1');
+  } catch (e) { res.redirect('/admin/submissions?m=' + encodeURIComponent('⚠️ ' + korErr(e))); }
+});
+app.post('/admin/submissions/undo', requireLogin, async (req, res) => {
+  try {
+    const u = req.session.subUndo;
+    if (!u || Date.now() - u.at > 30 * 60 * 1000) throw new Error('되돌릴 삭제가 없습니다 (30분이 지났거나 이미 되돌림).');
+    const now = await sheets.readRecordRow(u.tab, u.row);
+    if (now.제출자명 || now.제출자연락처) throw new Error(`그 줄에 그사이 다른 등록(${now.제출자명 || '이름 없음'})이 생겨 되돌릴 수 없습니다.`);
+    await sheets.updateRoyalRow(u.tab, u.row, u.rec);
+    delete req.session.subUndo;
+    res.redirect('/admin/submissions?m=' + encodeURIComponent(`↩ 되돌렸습니다 — ${u.rec.제출자명} 님 등록이 다시 승인 목록에 있습니다.`));
+  } catch (e) { res.redirect('/admin/submissions?m=' + encodeURIComponent('⚠️ ' + korErr(e))); }
+});
+app.post('/admin/submissions/edit', requireLogin, async (req, res) => {
+  try {
+    const tab = String(req.body.tab || ''), row = parseInt(req.body.row, 10);
+    const cur = await pendingRowFor(tab, row, req.body.who);
+    const name = String(req.body.name || '').trim().slice(0, 40);
+    if (!name) throw new Error('성함을 적어 주세요.');
+    const c = contactOf(req.body.phone);
+    if (!c.kind) throw new Error(CONTACT_ERR);
+    const phone = c.value;
+    // 라벨 번호를 바꿨으면 → 그 줄로 옮김
+    const want = String(req.body.code || '').normalize('NFKC').trim();
+    let target = null;
+    if (want && want.toUpperCase().replace(/[\s\-_.]/g, '') !== String(req.body.code0 || '').normalize('NFKC').toUpperCase().replace(/[\s\-_.]/g, '')) {
+      const r = await sheets.lookupLabel(want, '');
+      if (!r || !r.ok) throw new Error(`시트에서 ${want} 줄을 찾지 못했습니다. G0228 · RG0506 처럼 적어 주세요.`);
+      target = r.row;
+      if (!(target._sheet === tab && target._rowNumber === row)) {
+        const t = await sheets.readRecordRow(target._sheet, target._rowNumber);
+        if (t.제출자명 || t.제출자연락처) throw new Error(`${target.code || want} 줄에는 이미 ${t.제출자명 || '다른 분'} 님의 등록(${t.등록상태 || '상태 없음'})이 있습니다. 그 줄을 먼저 정리해 주세요.`);
+      } else target = null;
+    }
+    const rec = { 제출자명: name, 제출자연락처: phone, 제출일: cur.제출일, 등록상태: cur.등록상태 || '제출완료(확인대기)', 제출사진: cur.제출사진 };
+    if (target) {
+      await sheets.updateRoyalRow(target._sheet, target._rowNumber, rec);
+      await sheets.clearRecordRow(tab, row);
+      console.log(`[승인 목록] 운영자 옮김 ${tab} ${row} → ${target._sheet} ${target._rowNumber} (${name})`);
+      return res.redirect('/admin/submissions?m=' + encodeURIComponent(`✏️ ${name} 님 등록을 ${target.code || target.넘버} ${target.이름 || ''} 줄로 옮겼습니다.`));
+    }
+    await sheets.updateRoyalRow(tab, row, { 제출자명: name, 제출자연락처: phone });
+    res.redirect('/admin/submissions?m=' + encodeURIComponent(`✏️ ${name} 님 등록을 고쳤습니다.`));
+  } catch (e) { res.redirect('/admin/submissions?m=' + encodeURIComponent('⚠️ ' + korErr(e))); }
+});
+
 // v36.4 (사장님: 「불일치 뜬 사람들은… 내가 실수한 걸 수도 있으니까 일단 업로드 되고 검토하는 것으로」)
 //  목록에서 못 찾은 제출을 운영자가 시트 줄에 연결 → 그 줄이 「확인대기」가 되어 아래 승인 목록으로 감
 async function linkLoggedSubmission(req, logRow, tab, rowNumber) {
@@ -477,7 +544,7 @@ async function linkLoggedSubmission(req, logRow, tab, rowNumber) {
   if ((row.제출자명 || row.제출자연락처) && pk(row.제출자연락처) !== pk(log.연락처)) throw new Error(`그 줄(${row.code || row._rowNumber + '행'})에는 이미 다른 분(${row.제출자명 || '이름 없음'})의 등록이 있습니다. 소유권을 먼저 확인해 주세요.`);
   const photo = log.사진 || photoNearStamp(req, log.제출일시);
   await sheets.updateRoyalRow(row._sheet, row._rowNumber, { 제출자명: log.성함, 제출자연락처: log.연락처, 제출일: log.제출일시, 등록상태: '제출완료(확인대기)', 제출사진: photo });
-  await sheets.markSubmissionLog(log.logRow, log.stCol, `운영자 연결 → ${row.code || ''} ${row.넘버 || ''} (${row._sheet} ${row._rowNumber}행)`.trim());
+  await sheets.markSubmissionLog(log.logRow, log.stCol, `운영자 연결 → ${row.code || ''} ${row.넘버 || ''}`.trim());
   return row;
 }
 app.post('/admin/submissions/link', requireLogin, async (req, res) => {
