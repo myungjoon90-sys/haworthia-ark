@@ -30,6 +30,7 @@
     <span class="sp"></span>
     <button class="share" data-share="<%= B %>/p/<%= c.id %>"><%= t('공유') %></button>
   </div>
+  <% if (c.src && !BRD) { %><div class="psrc">📷 <%= t('사진 출처') %> · <%= c.src %></div><% } %><%# v37.7 다른 사람 사진 %>
   <% if (c.body && !BRD) { %>
   <div class="body <%= full ? '' : 'clamp' %>"><%- T.renderBody(c.body, B) %></div>
   <% } %>

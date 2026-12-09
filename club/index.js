@@ -24,7 +24,7 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-29';  // v37.5 이벤트 「인정 내역」 · 프로필 이벤트 줄 (v37.4 club-28 식물 선택 두 줄)
+const VERSION = 'club-30';  // v37.7 속도 제한 · 다른 사람 사진 체크(하루 10개) (v37.5 club-29 인정 내역)
 // (예전) const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----
@@ -207,7 +207,7 @@ function mountClub(app, deps) {
   // 번역이 빠진 문장 모으기 (시험 모드에서 /club/_missing 으로 확인)
   const MISSING = DEV ? new Set() : null;
   // 화면 스크립트(club.js)에서 쓰는 문장
-  const JS_KEYS = ['메일이 오지 않으면', '문자가 오지 않으면', '번호 다시 입력', '주소 다시 입력', '이메일 주소를 확인해 주세요.', '인증번호를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.', '중국(+86) 번호로는 인증 문자를 보낼 수 없습니다. 「이메일」로 로그인해 주세요.', '댓글을 입력해 주세요.', '사진을 열 수 없습니다.', '내용이 너무 깁니다. 2,000자까지 쓸 수 있습니다.', '이용약관 동의', '게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.', '이용약관 보기', '취소', '동의합니다',
+  const JS_KEYS = ['오늘 다른 사람 사진을 {n}개 더 올릴 수 있습니다.', '다른 사람 사진은 출처를 적어 주세요. (예: @닉네임 · 인스타그램)', '메일이 오지 않으면', '문자가 오지 않으면', '번호 다시 입력', '주소 다시 입력', '이메일 주소를 확인해 주세요.', '인증번호를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.', '중국(+86) 번호로는 인증 문자를 보낼 수 없습니다. 「이메일」로 로그인해 주세요.', '댓글을 입력해 주세요.', '사진을 열 수 없습니다.', '내용이 너무 깁니다. 2,000자까지 쓸 수 있습니다.', '이용약관 동의', '게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.', '이용약관 보기', '취소', '동의합니다',
     '불러오는 중…', '더 보기', '주소를 복사했습니다.', '실패했습니다.', '사진은 10장까지 올릴 수 있습니다.', '대표', '삭제',
     '{n}/10장', '새 식물 이름을 입력해 주세요.', '저장하는 중…', '저장', '사진 또는 내용을 입력해 주세요.', '올리는 중… {p}%', '등록', '서버 응답 오류',
     '인터넷 연결을 확인해 주세요.', '올리는 중…', '보내는 중…', '인증번호 받기', '시험 모드: 인증번호 {code}', '방주 멤버로 확인되었습니다 ✦',
@@ -298,6 +298,55 @@ function mountClub(app, deps) {
     return false;
   }
   setInterval(() => { const t = now(); for (const [k, v] of _hits) if (!v.some((x) => t - x < 3600 * 1000)) _hits.delete(k); }, 10 * 60 * 1000).unref();
+
+  // =============================================================
+  // v37.7 (2026-12-09 사장님: 「AI로 올리는 사람이 많아진 것 같다 — A 속도 제한 진행」)
+  //  AI 인지 가려낼 수는 없으니, 사람이 하기 힘든 속도만 막음 (기록은 DB 에서 셈 → 서버를 다시 켜도 그대로)
+  //  · 게시물: 앞 글과 2분 간격 · 1시간 20개   · 댓글: 15초 간격 · 1시간 60개   (Railway 변수로 바꿀 수 있음)
+  //  · 운영 계정(브리더 연결·운영)·운영자 로그인은 제외 · 게시판 글·답글도 같이 셈 · 지운 글도 셈(지우고 다시 올려 피하지 못하게)
+  // =============================================================
+  const envInt = (k, d) => { const v = parseInt(process.env[k], 10); return Number.isFinite(v) && v >= 0 ? v : d; };
+  const PACE = {
+    post: { gap: envInt('CLUB_POST_GAP_SEC', 120), hour: envInt('CLUB_POST_HOUR_MAX', 20), table: 'posts' },
+    cmt: { gap: envInt('CLUB_CMT_GAP_SEC', 15), hour: envInt('CLUB_CMT_HOUR_MAX', 60), table: 'comments' },
+    srcDay: envInt('CLUB_SRC_DAY_MAX', 10),   // v37.7 다른 사람 사진(퍼온 글) 하루 개수
+  };
+  const paceExempt = (req) => !!(req.isAdmin || (req.user && req.user.staff));
+  function paceWait(req, kind) {
+    const P = PACE[kind]; if (!P || !req.user || paceExempt(req)) return 0;
+    const t = now(); let wait = 0;
+    if (P.gap) {
+      const last = q(`SELECT MAX(created_at) t FROM ${P.table} WHERE user_id=?`).get(req.user.id).t || 0;
+      wait = Math.max(wait, Math.ceil((last + P.gap * 1000 - t) / 1000));
+    }
+    if (P.hour) {
+      const rows = q(`SELECT created_at FROM ${P.table} WHERE user_id=? AND created_at>? ORDER BY created_at DESC LIMIT ?`).all(req.user.id, t - 3600 * 1000, P.hour);
+      if (rows.length >= P.hour) wait = Math.max(wait, Math.ceil((rows[rows.length - 1].created_at + 3600 * 1000 - t) / 1000));
+    }
+    return Math.max(0, wait);
+  }
+  function paceMsg(res, sec) {
+    const t = res.locals.t || ((k, o) => k.replace(/\{(\w+)\}/g, (m, x) => (o && o[x] != null ? o[x] : m)));
+    const m = Math.floor(sec / 60), s2 = sec % 60;
+    const w = m ? (s2 ? t('{m}분 {s}초', { m, s: s2 }) : t('{m}분', { m })) : t('{s}초', { s: s2 });
+    return t('조금 천천히 올려 주세요 — {w} 뒤에 다시 올릴 수 있습니다.', { w });
+  }
+  // 퍼온 글(다른 사람 사진) 오늘 몇 개 — 한국 날짜 기준 · 지운 글도 셈
+  function srcToday(uid) {
+    const k = new Date(now() + 9 * 3600 * 1000), day0 = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - 9 * 3600 * 1000;
+    return q("SELECT COUNT(*) n FROM posts WHERE user_id=? AND src<>'' AND created_at>=?").get(uid, day0).n;
+  }
+  const srcFull = (req) => !paceExempt(req) && PACE.srcDay && srcToday(req.user.id) >= PACE.srcDay;
+  const SRC_FULL_MSG = '다른 사람 사진(퍼온 글)은 하루 {n}개까지 올릴 수 있습니다. 내일 다시 올려 주세요.';
+  // 글쓰기 화면이 사진을 올리기 전에 먼저 물어봄 (기다리는 동안 사진을 다 올렸다가 거절당하지 않게)
+  r.get('/api/me/pace', (req, res) => {
+    if (!req.user) return res.json({ ok: true, wait: 0 });
+    const kind = req.query.kind === 'cmt' ? 'cmt' : 'post';
+    const wait = paceWait(req, kind);
+    const out = { ok: true, wait, msg: wait ? paceMsg(res, wait) : '' };
+    if (kind === 'post') { out.srcLeft = paceExempt(req) ? 99 : Math.max(0, PACE.srcDay - srcToday(req.user.id)); out.srcMsg = res.locals.t ? res.locals.t(SRC_FULL_MSG, { n: PACE.srcDay }) : SRC_FULL_MSG; }
+    res.json(out);
+  });
 
   // =============================================================
   // 방주 시트에서 품종명 가져오기 (10분 기억, 시트가 느리거나 실패해도 화면은 뜬다)
@@ -596,7 +645,7 @@ function mountClub(app, deps) {
       const u = users.get(p.user_id);
       const pl = p.plant_id ? plants.get(p.plant_id) : null;
       out.push({
-        id: p.id, body: p.body, created_at: p.created_at, hidden: p.hidden, user: u, lv: userLevel(u),
+        id: p.id, body: p.body, created_at: p.created_at, hidden: p.hidden, user: u, lv: userLevel(u), src: p.src || '',   // v37.7 다른 사람 사진 출처
         photos: photos.filter((x) => x.post_id === id),
         likes: (likeN.find((x) => x.post_id === id) || {}).n || 0,
         comments: (cmtN.find((x) => x.post_id === id) || {}).n || 0,
@@ -814,7 +863,7 @@ function mountClub(app, deps) {
     for (const t of q('SELECT key, species FROM tags WHERE species IS NOT NULL').all()) spMap[t.key] = t.species;
     for (const t of q("SELECT key, merged_into FROM tags WHERE merged_into<>''").all()) { const to = resolveTag(t.key); if (spMap[to]) spMap[t.key] = spMap[to]; }
     const board = edit ? (edit.board || '') : (BOARD_NAME[req.query.board] ? req.query.board : (req.query.board ? 'free' : ''));
-    page(res, 'write', { board, boards: BOARDS, plants, popular, spList: speciesList(), spMap, pick: parseInt(req.query.plant, 10) || (edit ? edit.plant_id : 0), preTag, edit, title: edit ? '게시물 수정' : '사진 등록' });
+    page(res, 'write', { srcDay: PACE.srcDay, board, boards: BOARDS, plants, popular, spList: speciesList(), spMap, pick: parseInt(req.query.plant, 10) || (edit ? edit.plant_id : 0), preTag, edit, title: edit ? '게시물 수정' : '사진 등록' });
   });
 
   // v35.8 게시판 목록 (/board?c=free|qna|info|share)
@@ -1765,9 +1814,15 @@ self.addEventListener('fetch',e=>{
       if (!idx.length && !body) { dropFiles(files); return fail(res, 400, '사진 또는 내용을 입력해 주세요.'); }
       // v35.2 (2026-12-07 사장님: 「하루 업로드와 댓글 개수 제한 없애줘」 → ① 클럽 한도) 30 → 300: 사실상 없음, 기계적 도배만 막음
       if (limited('post:' + req.user.id, 300, DAY)) { dropFiles(files); return fail(res, 429, '짧은 시간에 너무 많은 게시물이 등록되었습니다. 내일 다시 시도해 주세요.'); }
+      // v37.7 속도 제한 · 다른 사람 사진(퍼온 글) 하루 개수
+      const pw = paceWait(req, 'post');
+      if (pw) { dropFiles(files); return res.status(429).json({ ok: false, error: paceMsg(res, pw), wait: pw }); }
+      const src = board ? '' : (req.body.src_on === '1' ? String(req.body.src || '').replace(/\s+/g, ' ').trim().slice(0, 120) : '');
+      if (!board && req.body.src_on === '1' && src.length < 2) { dropFiles(files); return fail(res, 400, '다른 사람 사진은 출처를 적어 주세요. (예: @닉네임 · 인스타그램)'); }
+      if (src && srcFull(req)) { dropFiles(files); return res.status(429).json({ ok: false, error: res.locals.t(SRC_FULL_MSG, { n: PACE.srcDay }) }); }
       const result = tx(db, () => {
         const plant = board ? null : pickPlant(req, req.body);
-        const info = q('INSERT INTO posts(user_id,plant_id,body,created_at,board,title,rich) VALUES(?,?,?,?,?,?,?)').run(req.user.id, plant ? plant.id : null, body, now(), board, board ? btitle : '', rich);
+        const info = q('INSERT INTO posts(user_id,plant_id,body,created_at,board,title,rich,src) VALUES(?,?,?,?,?,?,?,?)').run(req.user.id, plant ? plant.id : null, body, now(), board, board ? btitle : '', rich, src);
         const pid = Number(info.lastInsertRowid);
         idx.forEach((i, ord) => {
           const f = full[i]; const t = thumb[i] || f;
@@ -1823,9 +1878,15 @@ self.addEventListener('fetch',e=>{
         }
         return res.json({ ok: true, url: `${req.B}/p/${p.id}` });
       }
+      // v37.7 다른 사람 사진 체크·출처도 고칠 수 있음
+      let src = p.src || '';
+      if (req.body.src_on != null) {
+        src = String(req.body.src_on) === '1' ? String(req.body.src || '').replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+        if (String(req.body.src_on) === '1' && src.length < 2) return fail(res, 400, '다른 사람 사진은 출처를 적어 주세요. (예: @닉네임 · 인스타그램)');
+      }
       tx(db, () => {
         const plant = pickPlant(req, req.body);
-        q('UPDATE posts SET body=?, plant_id=?, edited_at=? WHERE id=?').run(body, plant ? plant.id : null, now(), p.id);
+        q('UPDATE posts SET body=?, plant_id=?, edited_at=?, src=? WHERE id=?').run(body, plant ? plant.id : null, now(), src, p.id);
         // v34.9 대표 사진 바꾸기: order = 사진 번호를 새 순서대로 (이 글의 사진이 빠짐없이 한 번씩일 때만)
         if (req.body.order) {
           const ids = String(req.body.order).split(',').map((x) => parseInt(x, 10)).filter((x) => x > 0);
@@ -1875,6 +1936,7 @@ self.addEventListener('fetch',e=>{
     if (body.length > 10000) return fail(res, 400, '댓글이 너무 깁니다. 10,000자까지 쓸 수 있습니다.');
     // v35.2 100 → 1,000 (사실상 없음, 기계적 도배만 막음)
     if (limited('cmt:' + req.user.id, 1000, DAY)) return fail(res, 429, '짧은 시간에 너무 많은 댓글이 등록되었습니다. 내일 다시 시도해 주세요.');
+    { const cw = paceWait(req, 'cmt'); if (cw) return res.status(429).json({ ok: false, error: paceMsg(res, cw), wait: cw }); }   // v37.7 속도 제한
     // v36.0 대댓글 — parent_id 가 있으면 그 댓글의 맨 위 댓글 아래에 (1단) · 답글 받는 사람에게 알림
     let top = 0, toUser = 0;
     const pid0 = parseInt(req.body.parent_id, 10) || 0;

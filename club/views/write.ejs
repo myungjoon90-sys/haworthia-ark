@@ -12,8 +12,6 @@
   <div class="pick">
     <label><input type="file" accept="image/*" capture="environment"><span>📷</span><%= t('사진 찍기') %></label>
     <label><input type="file" accept="image/*" multiple><span>🖼️</span><%= t('갤러리에서 (10장까지)') %></label>
-    <%# v36.3 (2026-12-08 사장님: 「본인 식물이 아닌 건 출처를 적어 달라고 사진 올리는 칸에 흐리게 알림」) %>
-    <p class="srcnote">ⓘ <%= t('본인 식물이 아닌 사진은 내용에 출처를 적어 주세요. (예: 사진 출처 @닉네임 · 사이트 이름)') %></p>
   </div>
   <div class="thumbs" id="thumbs"></div>
   <p class="hint" style="margin-top:6px"><%= t('사진을 누르면 대표 사진으로 바뀝니다. ✂를 누르면 표시 영역을 다시 지정할 수 있습니다.') %></p>
@@ -25,6 +23,13 @@
   <% } else { %>
   <p class="hint"><%= edit.photos.length > 1 ? t('사진을 누르면 대표 사진으로 바뀝니다. 사진 추가·삭제는 할 수 없습니다.') : t('사진은 변경할 수 없습니다. 내용과 식물만 수정할 수 있습니다.') %></p>
   <% } %>
+  <% } %>
+  <% if (!BD) { %><%# v37.7 (2026-12-09 사장님: 「인스타그램에서 퍼오는 건 하루 10개 — 체크창 만들어 줘」) — v36.3 흐린 안내 대신 체크 + 출처 칸 %>
+  <div class="srcbox<%= edit && edit.src ? ' on' : '' %>" id="srcbox" data-left="">
+    <label class="srcchk"><input type="checkbox" id="src_on"<%= edit && edit.src ? ' checked' : '' %>><span>📷 <%= t('다른 사람 사진이에요 (인스타그램 등에서 가져옴)') %></span></label>
+    <input class="in" id="srcin" maxlength="120" placeholder="<%= t('출처 — 예: @닉네임 · 인스타그램') %>" value="<%= edit ? (edit.src || '') : '' %>">
+    <p class="srchint" id="srchint"><%= t('본인 식물이 아닌 사진은 체크하고 출처를 적어 주세요. 다른 사람 사진은 하루 {n}개까지 올릴 수 있습니다.', { n: srcDay }) %></p>
+  </div>
   <% } %>
 
   <% if (!BD) { %>

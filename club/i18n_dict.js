@@ -3190,5 +3190,60 @@ module.exports = {
   "Board posts don't earn post points (comments on board posts do count)",
   "论坛帖子不计入帖子积分（在论坛帖子下的评论计入）",
   "討論區貼文不計入貼文積分（在討論區貼文下的留言計入）"
+ ],
+ "{m}분 {s}초": [
+  "{m} min {s} sec",
+  "{m}分{s}秒",
+  "{m}分{s}秒"
+ ],
+ "{m}분": [
+  "{m} min",
+  "{m}分钟",
+  "{m}分鐘"
+ ],
+ "{s}초": [
+  "{s} sec",
+  "{s}秒",
+  "{s}秒"
+ ],
+ "조금 천천히 올려 주세요 — {w} 뒤에 다시 올릴 수 있습니다.": [
+  "Please slow down a little — you can post again in {w}.",
+  "请稍微慢一点 — {w}后可以再次发布。",
+  "請稍微慢一點 — {w}後可以再次發布。"
+ ],
+ "다른 사람 사진(퍼온 글)은 하루 {n}개까지 올릴 수 있습니다. 내일 다시 올려 주세요.": [
+  "You can post up to {n} photos by other people (reposts) per day. Please try again tomorrow.",
+  "他人的照片（转载）每天最多可发布 {n} 个，请明天再发。",
+  "他人的照片（轉載）每天最多可發布 {n} 個，請明天再發。"
+ ],
+ "다른 사람 사진은 출처를 적어 주세요. (예: @닉네임 · 인스타그램)": [
+  "Please add the source for photos by other people. (e.g. @nickname · Instagram)",
+  "他人的照片请注明出处。（例：@昵称 · Instagram）",
+  "他人的照片請註明出處。（例：@暱稱 · Instagram）"
+ ],
+ "다른 사람 사진이에요 (인스타그램 등에서 가져옴)": [
+  "This is someone else's photo (from Instagram, etc.)",
+  "这是他人的照片（来自 Instagram 等）",
+  "這是他人的照片（來自 Instagram 等）"
+ ],
+ "출처 — 예: @닉네임 · 인스타그램": [
+  "Source — e.g. @nickname · Instagram",
+  "出处 — 例：@昵称 · Instagram",
+  "出處 — 例：@暱稱 · Instagram"
+ ],
+ "본인 식물이 아닌 사진은 체크하고 출처를 적어 주세요. 다른 사람 사진은 하루 {n}개까지 올릴 수 있습니다.": [
+  "If the plant isn't yours, check this and add the source. Photos by other people are limited to {n} per day.",
+  "如果不是自己的植物，请勾选并注明出处。他人的照片每天最多 {n} 个。",
+  "如果不是自己的植物，請勾選並註明出處。他人的照片每天最多 {n} 個。"
+ ],
+ "오늘 다른 사람 사진을 {n}개 더 올릴 수 있습니다.": [
+  "You can post {n} more photos by other people today.",
+  "今天还可以发布 {n} 个他人的照片。",
+  "今天還可以發布 {n} 個他人的照片。"
+ ],
+ "사진 출처": [
+  "Photo source",
+  "照片出处",
+  "照片出處"
  ]
 };

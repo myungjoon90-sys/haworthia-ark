@@ -721,6 +721,15 @@
       $$('[data-c]', bcat).forEach(function (x) { x.classList.toggle('on', x === b); });
       wf.setAttribute('data-board', b.getAttribute('data-c'));
     });
+    // v37.7 다른 사람 사진 체크 → 출처 칸 · 오늘 남은 개수
+    var srcOn = $('#src_on'), srcBox = $('#srcbox');
+    if (srcOn) {
+      var srcSync = function () {
+        srcBox.classList.toggle('on', srcOn.checked);
+        if (srcOn.checked) { $('#srcin').focus(); if (!wf.getAttribute('data-edit')) fetch(B + '/api/me/pace?kind=post', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) { if (r && r.srcLeft != null && r.srcLeft < 99) $('#srchint').textContent = r.srcLeft > 0 ? L('오늘 다른 사람 사진을 {n}개 더 올릴 수 있습니다.', { n: r.srcLeft }) : r.srcMsg; }).catch(function () {}); }
+      };
+      srcOn.addEventListener('change', srcSync);
+    }
     wf.addEventListener('submit', function (e) {
       e.preventDefault();
       if (rbody) { $('#body').value = richText(); if ($('#body').value.length > 2000) { var er0 = $('#werr'); er0.textContent = L('내용이 너무 깁니다. 2,000자까지 쓸 수 있습니다.'); er0.style.display = 'block'; return; } }
@@ -734,6 +743,10 @@
       fd.append('body', body);
       if (bd) { fd.append('board', bd); fd.append('title', bt); if (rbody) fd.append('rich', rbody.innerHTML); }
       fd.append('species', spChoice || ''); fd.append('species_pick', spManual ? 'user' : 'auto');
+      if (srcOn) {
+        if (srcOn.checked && $('#srcin').value.trim().length < 2) { err.textContent = L('다른 사람 사진은 출처를 적어 주세요. (예: @닉네임 · 인스타그램)'); err.style.display = 'block'; $('#srcin').focus(); return; }
+        fd.append('src_on', srcOn.checked ? '1' : '0'); fd.append('src', srcOn.checked ? $('#srcin').value.trim() : '');
+      }
       if (plantId === 'new') {
         var nm = $('#newplantname').value.trim();
         if (!nm) { err.textContent = L('새 식물 이름을 입력해 주세요.'); err.style.display = 'block'; return; }
@@ -745,6 +758,7 @@
         if (bd) { o.board = bd; o.title = bt; if (rbody) o.rich = rbody.innerHTML; }
         if (eth) o.order = $$('[data-ph]', eth).map(function (x) { return x.getAttribute('data-ph'); }).join(',');
         if (plantId === 'new') o.new_plant = $('#newplantname').value.trim(); else if (plantId) o.plant_id = plantId;
+        if (srcOn) { o.src_on = srcOn.checked ? '1' : '0'; o.src = srcOn.checked ? $('#srcin').value.trim() : ''; }
         btn.textContent = L('저장하는 중…');
         api('/api/posts/' + editId + '/edit', o).then(function (r) {
           if (!r.ok) { btn.disabled = false; btn.textContent = L('저장'); err.textContent = r.error; err.style.display = 'block'; return; }
@@ -753,6 +767,10 @@
         return;
       }
       if (!shots.length && !body) { btn.disabled = false; err.textContent = L('사진 또는 내용을 입력해 주세요.'); err.style.display = 'block'; return; }
+      // v37.7 사진을 다 올리기 전에 속도 제한·다른 사람 사진 개수를 먼저 확인
+      fetch(B + '/api/me/pace?kind=post', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (pc) {
+      if (pc && pc.wait) { btn.disabled = false; err.textContent = pc.msg; err.style.display = 'block'; return; }
+      if (pc && srcOn && srcOn.checked && pc.srcLeft === 0) { btn.disabled = false; err.textContent = pc.srcMsg; err.style.display = 'block'; return; }
       rq.then(function () {
       shots.forEach(function (s, i) {
         fd.append('f' + i, s.full, 'p' + i + '.jpg');
@@ -777,6 +795,7 @@
       xhr.send(fd);
       }
       send();
+      });
       });
     });
   }

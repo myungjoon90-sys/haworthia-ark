@@ -233,7 +233,8 @@ function openDb(dataDir) {
   addCol('users', 'email', "TEXT DEFAULT ''");          // v37.0 이메일 로그인 (중국 본토 손님 — 문자가 안 감)
   addCol('users', 'line_id', "TEXT DEFAULT ''");        // v37.0 LINE 로그인 (대만) — LINE 회원 식별값만
   addCol('users', 'google_id', "TEXT DEFAULT ''");      // v37.0 구글 로그인 — 구글 계정 식별값(sub)만
-  addCol('posts', 'rich', "TEXT DEFAULT ''");           // v36.0 게시판 글 꾸미기(굵게·크기·색·밑줄·취소선) — 허용된 태그만 남긴 HTML, body 는 글자만
+  addCol('posts', 'rich', "TEXT DEFAULT ''");
+  addCol('posts', 'src', "TEXT DEFAULT ''");            // v37.7 「다른 사람 사진(인스타그램 등)」 체크한 글의 출처 — 비어 있지 않으면 퍼온 글 (하루 10개까지)           // v36.0 게시판 글 꾸미기(굵게·크기·색·밑줄·취소선) — 허용된 태그만 남긴 HTML, body 는 글자만
   addCol('reports', 'target_user_id', 'INTEGER');        // 회원을 신고한 경우 그 회원
   db.exec(`CREATE TABLE IF NOT EXISTS blocks(
       blocker_id INTEGER NOT NULL,
