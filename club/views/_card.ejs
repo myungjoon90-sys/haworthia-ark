@@ -14,7 +14,9 @@
   <% if (c.photos.length) { %>
   <div class="ph" data-post="<%= c.id %>">
     <% if (!full) { %><a href="<%= B %>/p/<%= c.id %>"><% } %>
-    <div class="strip">
+    <%# v37.9 사진 칸 비율 = 첫 사진 비율 (세로는 3:4 까지 · 가로는 2:1 까지) — 비율이 다른 사진도 잘리지 않고 전체가 보임 %>
+    <% var P0 = c.photos[0], AR = (P0.w && P0.h) ? Math.min(2, Math.max(0.75, P0.w / P0.h)) : 1; %>
+    <div class="strip" style="--ar:<%= AR.toFixed(4) %>">
       <% c.photos.forEach(function (p, i) { %><img src="<%= B %>/media/<%= full ? p.file : (i === 0 ? p.file : p.thumb) %>" <%= i ? 'loading=lazy' : '' %> alt="" <% if (p.w && p.h) { %>width="<%= p.w %>" height="<%= p.h %>"<% } %>><% }); %>
     </div>
     <% if (!full) { %></a><% } %>

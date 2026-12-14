@@ -9,6 +9,8 @@
     <div class="cbody"><% if (reply && m.to_nick) { %><a class="at" href="<%= B %>/u/<%= encodeURIComponent(m.to_nick) %>">@<%= m.to_nick %></a> <% } %><%- T.renderBody(m.body, B) %></div>
     <% if (me && me.id === m.user_id) { %><textarea class="craw" hidden><%= m.body %></textarea><% } %>
     <small><%= ago(m.created_at) %><% if (m.edited_at) { %> · <%= t('수정됨') %><% } %>
+      <%# v37.8 댓글 좋아요 — 내 댓글은 숫자만 %>
+      <% if (!m.hidden) { if (me && me.id === m.user_id) { if (m.likes) { %><span class="clk own">♥ <%= m.likes %></span><% } } else { %><button class="clk<%= m.liked ? ' on' : '' %>" type="button" data-clike="<%= m.id %>" aria-label="<%= t('좋아요') %>"><span class="h"><%= m.liked ? '♥' : '♡' %></span><span class="n"><%= m.likes || '' %></span></button><% } } %>
       <% if (me && !m.hidden) { %><button class="rbtn" type="button" data-reply="<%= m.id %>" data-nick="<%= m.nick || '' %>"><%= t('답글') %></button><% } %>
       <% if (me && me.id === m.user_id) { %><button class="cedit" type="button" data-cedit="<%= m.id %>"><%= t('수정') %></button><button data-act="/api/comments/<%= m.id %>/delete" data-confirm="<%= t('댓글을 삭제하시겠습니까?') %>" data-go="reload"><%= t('삭제') %></button>
       <% } else if (me) { %><button data-act="/api/report" data-body='{"comment_id":<%= m.id %>}' data-prompt="<%= t('신고 사유') %>" data-prompt-key="reason" data-done="<%= t('신고가 접수되었습니다.') %>"><%= t('신고') %></button><% } %>

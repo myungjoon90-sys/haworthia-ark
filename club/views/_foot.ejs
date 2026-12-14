@@ -6,7 +6,9 @@
   <a href="<%= B %>/" class="<%= tb==='feed'?'on':'' %>"><span class="ic">🏡</span><%= t('피드') %></a>
   <%# v35.8 「인기」 자리에 「게시판」 (인기는 피드 안 「최신·인기」에 그대로) %>
   <a href="<%= B %>/board" class="<%= tb==='board'?'on':'' %>"><span class="ic">💬</span><%= t('게시판') %></a>
-  <a href="<%= B %>/write" class="plus" aria-label="<%= t('글쓰기') %>"><span class="ic">＋</span><%= t('글쓰기') %></a>
+  <%# v37.10 (2026-12-10 사장님: 「글쓰기 화면에서 등록 대신 가운데 글쓰기를 눌러 처음부터 다시 쓰게 됨」) 글쓰기 화면에서는 눌러도 안 넘어감 %>
+  <% if (tb === 'write') { %><a class="plus off" role="button" aria-disabled="true" aria-label="<%= t('글쓰기') %>"><span class="ic">＋</span><%= t('글쓰기') %></a>
+  <% } else { %><a href="<%= B %>/write" class="plus" aria-label="<%= t('글쓰기') %>"><span class="ic">＋</span><%= t('글쓰기') %></a><% } %>
   <a href="<%= B %>/dex" class="<%= tb==='dex'?'on':'' %>"><span class="ic">📖</span><%= t('도감') %></a>
   <a href="<%= B %>/me" class="<%= tb==='me'?'on':'' %>"><span class="ic">🪴</span><%= t('내 온실') %></a>
 </div></nav>

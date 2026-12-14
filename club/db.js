@@ -95,6 +95,12 @@ function openDb(dataDir) {
       created_at INTEGER NOT NULL,
       PRIMARY KEY(post_id, user_id)
     );
+    CREATE TABLE IF NOT EXISTS comment_likes(
+      comment_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY(comment_id, user_id)
+    );
     CREATE TABLE IF NOT EXISTS comments(
       id INTEGER PRIMARY KEY,
       post_id INTEGER NOT NULL,

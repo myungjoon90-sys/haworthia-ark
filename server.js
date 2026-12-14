@@ -210,6 +210,7 @@ app.get('/', (req, res) => res.redirect('/about'));
 function gradeOf(plant) {
   const g = String(plant['등급'] || '').trim();
   if (['녹박', '적박', '골드', '로얄'].includes(g)) return g;
+  if (/번식/.test(g) || /-RG\d{1,5}-P\d{1,3}$/i.test(String(plant['고유번호'] || '').trim())) return '로얄';   // v37.9 로얄골드 번식 인증
   const tail = String(plant['고유번호'] || '').split('-').pop().toUpperCase();
   if (tail.startsWith('RG')) return '로얄';
   if (tail.startsWith('RT')) return '적박';
@@ -224,7 +225,7 @@ app.get('/certificate/:id', async (req, res) => {
     if (!plant) return res.status(404).render('not_found', { id: req.params.id });
     const grade = String(req.query.grade || '').trim() || gradeOf(plant); // ?grade= 로 미리보기 가능
     const full = String(req.query.k || '') === certToken(req.params.id); // 구매자 전용 링크만 전체 표시
-    res.render('certificate', { plant, grade, full, pageUrl: certificateUrl(req, req.params.id) });
+    res.render('certificate', { plant, grade, full, pageUrl: certificateUrl(req, req.params.id), breed: require('./lib/breed').isBreedPlant(plant) });
   } catch (err) {
     console.error(err);
     res.status(500).send('보증서를 불러오는 중 오류가 발생했습니다: ' + korErr(err));
@@ -996,7 +997,10 @@ app.get('/verify', async (req, res) => {
   try {
     // v35.1 짧은 넘버(G0001 · RG0762)도 조회
     let n = q;
-    try { const sc = await sheets.resolveShortNumber(q); if (sc && sc.full) n = sc.full; } catch (e) {}
+    // v37.9 짧은 번식 인증 넘버(RG0506-P01) → 모체 전체 넘버 + -P01
+    const bs = require('./lib/breed').parseBreedShort(q);
+    if (bs) { try { const sc = await sheets.resolveShortNumber(bs.mother); if (sc && sc.full) n = sc.full + '-' + require('./lib/breed').pcode(bs.p); } catch (e) {} }
+    else { try { const sc = await sheets.resolveShortNumber(q); if (sc && sc.full) n = sc.full; } catch (e) {} }
     const result = await sheets.verifyNumber(n);
     res.render('verify', { q, result, error: null });
   } catch (err) {
@@ -1431,6 +1435,7 @@ app.post('/royal', upload.single('photo'), async (req, res) => {
   const stamp = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
   try {
     if (!form.number) throw new Error('골드·로얄골드 넘버를 입력해 주세요.');
+    if (require('./lib/breed').isBreedNumber(form.number)) throw new Error('번식 인증 넘버(…-P01)는 발행할 때 구매자님께 보증서가 바로 가서 따로 등록하지 않으셔도 됩니다. 「정품 조회」에서 넘버를 확인해 보세요.');
     if (!form.vname) throw new Error('품종명(라벨에 적힌 이름)을 입력해 주세요.');
     if (!form.name) throw new Error('성함을 입력해 주세요.');
     if (!contactOf(form.phone).kind) throw new Error(CONTACT_ERR);
@@ -1458,6 +1463,208 @@ app.post('/royal', upload.single('photo'), async (req, res) => {
   } catch (err) {
     console.error(err);
     res.render('royal', { error: korErr(err), form, result: null });
+  }
+});
+
+// =============================================================
+// v37.9 로얄골드 번식 인증 (2026-12-10 사장님 C+D안 · 판매가 20% · 모체 1개당 1년 10개)
+//  손님: /breed 에서 신청 (모체를 정품 등록한 연락처로만) → 「번식인증」 탭에 한 줄
+//   · 직접 판매 → 「입금대기」 — 로열티 입금을 운영자가 확인하면 발행
+//   · 지양 위탁 판매 → 「위탁접수」 — 팔리면 운영자가 구매자를 적고 발행 (로열티 없음)
+//  발행 = 발급 대장(Plants)에 「모체넘버-P01」 줄 + 구매자에게 디지털 보증서 문자 + 신청인에게 완료 문자
+//  로열티 입금 계좌: Railway 변수 BREED_BANK (예: 「농협 000-0000-0000-00 영농조합법인지양」 · 없으면 「따로 안내」)
+// =============================================================
+const breed = require('./lib/breed');
+const BREED_BANK = String(process.env.BREED_BANK || '').trim();
+const kstStamp = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+const kstDay = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+const breedInfo = () => ({ pct: breed.PCT, cap: breed.CAP, bank: BREED_BANK, methods: breed.METHODS });
+// 사진은 따로 이름을 붙여 저장 (정품 등록 사진 이름 photo_시각 과 섞이지 않게 · 한 번에 여러 장이라 같은 시각이어도 안 겹치게)
+const breedUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, PHOTO_DIR),
+    filename: (req, file, cb) => cb(null, `breed_${Date.now()}_${crypto.randomBytes(3).toString('hex')}${((path.extname(file.originalname || '') || '.jpg').toLowerCase().replace(/[^.a-z0-9]/g, '') || '.jpg').slice(0, 6)}`),
+  }),
+  limits: { fileSize: 15 * 1024 * 1024, files: 4 },
+  fileFilter: (req, file, cb) => cb(null, /^image\//.test(file.mimetype || '')),
+});
+function breedFiles(req, res, next) {
+  breedUpload.array('photos', 4)(req, res, (err) => {
+    if (err) req.breedErr = err.code === 'LIMIT_FILE_SIZE' ? '사진 한 장이 너무 큽니다. (15MB 까지)' : /LIMIT_(UNEXPECTED_FILE|FILE_COUNT)/.test(err.code || '') ? '사진은 4장까지 올릴 수 있습니다.' : '사진을 올리지 못했습니다. 다시 해 주세요.';
+    next();
+  });
+}
+// 모체 찾기: 로얄골드 줄 + 정품 등록한 연락처가 신청인과 같아야
+async function breedMother(number, vname, contact) {
+  const m = await sheets.lookupLabel(number, vname);
+  if (!m || !m.ok) {
+    if (m && m.code && !/^RG/.test(m.code)) throw new Error('번식 인증은 로얄골드(RG) 넘버만 신청할 수 있습니다.');
+    throw new Error('모체 넘버를 로얄골드 명부에서 찾지 못했습니다. 넘버(예: RG0506)와 품종명을 라벨에 적힌 대로 적어 주세요.');
+  }
+  const code = String(m.code || (m.row && m.row.code) || '').toUpperCase();
+  if (!/^RG\d{4,5}$/.test(code)) throw new Error('번식 인증은 로얄골드(RG) 넘버만 신청할 수 있습니다.');
+  const row = m.row || {};
+  const pk = sheets._phoneKey;
+  if (!String(row.제출자연락처 || '').trim()) {
+    const e = new Error(`${code} 모체는 아직 정품 등록이 되어 있지 않습니다. 먼저 정품 등록을 해 주세요.`); e.needRoyal = code; throw e;
+  }
+  if (pk(row.제출자연락처) !== pk(contact)) throw new Error(`${code} 모체를 정품 등록하신 연락처(휴대폰 번호 또는 이메일)로 신청해 주세요. 번식 인증은 모체 소유자만 신청할 수 있습니다.`);
+  return { code, full: String(m.number || row.넘버 || '').trim() || code, name: String(row.이름 || '').trim(), owner: String(row.제출자명 || '').trim() };
+}
+
+app.get('/breed', (req, res) => {
+  const n = String(req.query.n || '').trim().slice(0, 60);
+  res.render('breed', { error: null, result: null, form: n ? { number: n, route: 'direct', method: 'cut', qty: '1' } : { route: 'direct', method: 'cut', qty: '1' }, info: breedInfo() });
+});
+
+app.post('/breed', breedFiles, async (req, res) => {
+  const b = req.body || {};
+  const form = {
+    number: String(b.number || '').trim().slice(0, 80), vname: String(b.vname || '').trim().slice(0, 60),
+    name: String(b.name || '').trim().slice(0, 40), phone: String(b.phone || '').trim().slice(0, 80),
+    method: breed.METHODS[b.method] ? b.method : '', methodEtc: String(b.methodEtc || '').trim().slice(0, 40),
+    qty: String(b.qty || '1').trim(), route: breed.ROUTES[b.route] ? b.route : '',
+    price: String(b.price || '').replace(/[^0-9]/g, '').slice(0, 10),
+    buyer: String(b.buyer || '').trim().slice(0, 40), buyerPhone: String(b.buyerPhone || '').trim().slice(0, 80),
+    agree: b.agree === 'on' || b.agree === 'true',
+  };
+  const files = req.files || [];
+  const drop = () => files.forEach((f) => fs.unlink(f.path, () => {}));
+  try {
+    if (req.breedErr) throw new Error(req.breedErr);
+    if (!form.number) throw new Error('모체 로얄골드 넘버를 입력해 주세요. (예: RG0506)');
+    if (breed.isBreedNumber(form.number)) throw new Error('번식 인증 넘버(…-P01)가 아니라 모체의 로얄골드 넘버(예: RG0506)를 적어 주세요.');
+    if (!form.vname) throw new Error('품종명(모체 라벨에 적힌 이름)을 입력해 주세요.');
+    if (!form.name) throw new Error('성함을 입력해 주세요.');
+    const me = contactOf(form.phone);
+    if (!me.kind) throw new Error(CONTACT_ERR);
+    if (me.kind === 'email') form.phone = me.value;
+    if (!form.method) throw new Error('번식 방법을 골라 주세요.');
+    const qty = parseInt(form.qty, 10);
+    if (!(qty >= 1 && qty <= breed.CAP)) throw new Error(`수량은 1~${breed.CAP}개로 적어 주세요.`);
+    if (!form.route) throw new Error('판매 방법(직접 판매 · 지양 위탁 판매)을 골라 주세요.');
+    const direct = form.route === 'direct';
+    let price = 0, fee = 0;
+    if (direct) {
+      price = parseInt(form.price, 10) || 0;
+      if (price < 1000) throw new Error('판매가(1개당)를 원 단위로 적어 주세요.');
+      if (!form.buyer) throw new Error('구매자 성함을 입력해 주세요. (보증서에 구매자로 적힙니다)');
+      const bc = contactOf(form.buyerPhone);
+      if (!bc.kind) throw new Error('구매자 연락처(휴대폰 번호 또는 해외는 이메일)를 정확히 입력해 주세요. 보증서가 이 연락처로 갑니다.');
+      if (bc.kind === 'email') form.buyerPhone = bc.value;
+      fee = breed.royalty(price, qty);
+    }
+    if (!files.length) throw new Error('모체와 번식묘가 함께 나온 사진을 1장 이상 올려 주세요.');
+    if (!form.agree) throw new Error('번식 인증 조건과 개인정보 수집·이용에 동의해 주세요.');
+    const mother = await breedMother(form.number, form.vname, form.phone);
+    sheets.refreshCache();
+    const apps = await sheets.listBreedApps();
+    const year = parseInt(kstDay().slice(0, 4), 10);
+    const used = breed.usedThisYear(apps, mother.code, year);
+    if (used + qty > breed.CAP) throw new Error(`${mother.code} 모체는 올해 ${used}개를 신청하셔서 ${Math.max(0, breed.CAP - used)}개 더 신청할 수 있습니다. (모체 1개당 1년 ${breed.CAP}개)`);
+    const urls = files.map((f) => photoUrl(req, f.filename));
+    const method = breed.METHODS[form.method] + (form.method === 'etc' && form.methodEtc ? ` (${form.methodEtc})` : '');
+    const id = crypto.randomBytes(4).toString('hex');
+    const variety = mother.name || form.vname;
+    await sheets.appendBreedApp({
+      신청일시: kstStamp(), 상태: direct ? '입금대기' : '위탁접수', 번식번호: '', 모체번호: mother.code, 모체넘버: mother.full, 품종명: variety,
+      신청인: form.name, 신청인연락처: form.phone, 번식방법: method, 수량: String(qty), 판매경로: breed.ROUTES[form.route],
+      판매가: direct ? String(price) : '', 로열티: direct ? String(fee) : '0', 구매자: direct ? form.buyer : '', 구매자연락처: direct ? form.buyerPhone : '',
+      사진: urls.join('\n'), 발행일: '', 처리기록: `신청 ${kstStamp()}`, 신청ID: id,
+    });
+    const head = `모체 ${mother.code} (${variety}) · ${qty}개`;
+    const pay = BREED_BANK ? `입금 계좌: ${BREED_BANK}\n입금자명: ${form.name}` : '입금 계좌는 곧 따로 안내드립니다.';
+    const toMe = direct
+      ? `[지양하월시아 · 방주]\n로얄골드 번식 인증 신청이 접수되었습니다.\n${head}\n로열티 ${breed.won(fee)}원 (판매가 ${breed.won(price)}원 × ${qty}개의 ${breed.PCT}%)\n${pay}\n입금이 확인되면 번식 인증 넘버를 발행하고 구매자 ${form.buyer} 님께 디지털 보증서를 보내 드립니다.`
+      : `[지양하월시아 · 방주]\n로얄골드 번식 인증 (지양 위탁 판매) 신청이 접수되었습니다.\n${head}\n개체를 지양하월시아로 보내 주세요. 판매되면 구매자님께 번식 인증 보증서를 발행해 드립니다. (로열티 없음 — 위탁 수수료로 대신)`;
+    messaging.sendText({ to: form.phone, subject: '로얄골드 번식 인증 신청 접수', text: toMe }).catch((e) => console.warn('[번식 인증] 신청인 문자 실패:', e.message));
+    messaging.sendAdminAlert(`[방주] 로얄골드 번식 인증 신청 (${breed.ROUTES[form.route]})\n${form.name} / ${form.phone}\n${head} · ${method}\n${direct ? `판매가 ${breed.won(price)}원 · 로열티 ${breed.won(fee)}원 (입금 확인 후 발행)\n구매자 ${form.buyer}` : '위탁 — 팔리면 발행'}\n올해 이 모체 ${used + qty}/${breed.CAP}개\n운영자 화면 「손님 → 번식 인증」\n사진: ${urls[0]}`).catch(() => {});
+    res.render('breed', { error: null, form: {}, info: breedInfo(), result: { direct, code: mother.code, variety, qty, price, fee, buyer: form.buyer, name: form.name, left: breed.CAP - used - qty } });
+  } catch (err) {
+    drop();
+    if (!err.needRoyal && !/입력해|골라|적어|올려|동의|찾지 못|RG\)|연락처|신청할 수 있습니다|수량/.test(err.message || '')) console.error('[번식 인증]', err);
+    res.render('breed', { error: korErr(err), needRoyal: err.needRoyal || '', form, info: breedInfo(), result: null });
+  }
+});
+
+// ---- 운영자: 번식 인증 신청 목록 · 발행 · 반려 ----
+app.get('/admin/breed', requireLogin, async (req, res) => {
+  try {
+    sheets.refreshCache();
+    const apps = await sheets.listBreedApps();
+    const year = parseInt(kstDay().slice(0, 4), 10);
+    for (const a of apps) a._used = breed.usedThisYear(apps, a.모체번호, year);
+    const by = (st) => apps.filter((a) => st.test(a.상태)).reverse();
+    res.render('breed_admin', {
+      grades: Object.keys(sheets.GRADE_TABS), info: breedInfo(), flash: String(req.query.m || ''),
+      wait: by(/입금대기/), consign: by(/위탁/), done: by(/발행/).slice(0, 40), rejected: by(/반려|취소/).slice(0, 20), year,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('번식 인증 목록을 불러오지 못했습니다: ' + korErr(err));
+  }
+});
+async function breedAppFor(req) {
+  sheets.refreshCache();
+  const apps = await sheets.listBreedApps();
+  const a = apps.find((x) => x._row === parseInt(req.body.row, 10) && x.신청ID === String(req.body.id || ''));
+  if (!a) throw new Error('그 신청을 찾지 못했습니다. 시트 줄이 바뀌었을 수 있으니 화면을 새로고침해 주세요.');
+  return { a, apps };
+}
+app.post('/admin/breed/issue', requireLogin, async (req, res) => {
+  try {
+    const { a, apps } = await breedAppFor(req);
+    if (!/입금대기|위탁/.test(a.상태)) throw new Error(`이미 처리한 신청입니다 (${a.상태}).`);
+    const consign = /위탁/.test(a.판매경로);
+    const buyer = String(req.body.buyer || a.구매자 || '').trim().slice(0, 40);
+    let buyerPhone = String(req.body.buyerPhone || a.구매자연락처 || '').trim().slice(0, 80);
+    const bc = contactOf(buyerPhone);
+    if (!buyer) throw new Error('구매자 성함을 적어 주세요.');
+    if (!bc.kind) throw new Error('구매자 연락처(휴대폰 번호 또는 이메일)를 확인해 주세요. 보증서가 이 연락처로 갑니다.');
+    if (bc.kind === 'email') buyerPhone = bc.value;
+    const qty = Math.max(1, Math.min(breed.CAP, parseInt(a.수량, 10) || 1));
+    const motherFull = a.모체넘버 || a.모체번호;
+    let seq = breed.nextSeq(apps, a.모체번호, await sheets.breedNumbersOf(motherFull));
+    const today = kstDay(), ym = today.slice(0, 7);
+    const photo = String(a.사진 || '').split(/\s+/).find(Boolean) || '';
+    const ids = [], codes = [];
+    for (let i = 0; i < qty; i++) {
+      let id = `${motherFull}-${breed.pcode(seq)}`;
+      while (await sheets.findById(id)) { seq++; id = `${motherFull}-${breed.pcode(seq)}`; }
+      await sheets.appendRow({
+        고유번호: id, 품종명: a.품종명, 육종가: '지양하월시아', 육종연도: '', 모본: motherFull, 부본: '', DNA마커: '', 사진URL: photo,
+        소유자: buyer, 발급일: today, 관리자메시지: '', 상태: '정품 인증', 등급: '로얄 번식',
+        소유이력: [`${ym} | 로얄골드 번식 인증 (모체 ${a.모체번호} · ${a.번식방법} · 번식 ${a.신청인} 님)`, `${ym} | ${buyer} 님 분양${consign ? ' (지양 위탁 판매)' : ''}`].join('\n'),
+      });
+      ids.push(id); codes.push(`${a.모체번호}-${breed.pcode(seq)}`); seq++;
+    }
+    let sentOk = 0;
+    for (const id of ids) {
+      try { await messaging.sendCertificate({ to: buyerPhone, name: buyer, url: ownerCertUrl(req, id) }); sentOk++; }
+      catch (e) { console.warn('[번식 인증] 보증서 발송 실패:', id, e.message); }
+    }
+    const upd = { 상태: '발행완료', 번식번호: codes.join('\n'), 발행일: today, 구매자: buyer, 구매자연락처: buyerPhone,
+      처리기록: (a.처리기록 ? a.처리기록 + '\n' : '') + `발행 ${kstStamp()} · ${codes.join(', ')} · 보증서 ${sentOk}/${ids.length}통` };
+    if (consign) { const p = String(req.body.price || '').replace(/[^0-9]/g, ''); if (p) upd.판매가 = p; }
+    await sheets.updateBreedApp(a._row, upd);
+    messaging.sendText({ to: a.신청인연락처, subject: '로얄골드 번식 인증 발행 완료', text: `[지양하월시아 · 방주]\n로얄골드 번식 인증이 발행되었습니다.\n${codes.join(', ')} (${a.품종명})\n구매자 ${buyer} 님께 디지털 보증서를 보냈습니다. 감사합니다.` }).catch(() => {});
+    res.redirect('/admin/breed?m=' + encodeURIComponent(`✅ ${codes.join(', ')} 발행 — ${buyer} 님께 보증서 ${sentOk}/${ids.length}통 보냄`));
+  } catch (err) {
+    console.error('[번식 인증 발행]', err.message);
+    res.redirect('/admin/breed?m=' + encodeURIComponent('⚠️ ' + korErr(err)));
+  }
+});
+app.post('/admin/breed/reject', requireLogin, async (req, res) => {
+  try {
+    const { a } = await breedAppFor(req);
+    if (!/입금대기|위탁/.test(a.상태)) throw new Error(`이미 처리한 신청입니다 (${a.상태}).`);
+    const why = String(req.body.reason || '').trim().slice(0, 200);
+    if (!why) throw new Error('반려 까닭을 적어 주세요. (신청하신 분께 문자로 갑니다)');
+    await sheets.updateBreedApp(a._row, { 상태: '반려', 처리기록: (a.처리기록 ? a.처리기록 + '\n' : '') + `반려 ${kstStamp()} · ${why}` });
+    if (req.body.notify !== '0') messaging.sendText({ to: a.신청인연락처, subject: '로얄골드 번식 인증 신청 반려', text: `[지양하월시아 · 방주]\n로얄골드 번식 인증 신청이 반려되었습니다.\n모체 ${a.모체번호} (${a.품종명}) · ${a.수량}개\n까닭: ${why}\n궁금하신 점은 지양하월시아로 연락 주세요.` }).catch(() => {});
+    res.redirect('/admin/breed?m=' + encodeURIComponent(`반려했습니다 — ${a.모체번호} · ${a.신청인} 님`));
+  } catch (err) {
+    res.redirect('/admin/breed?m=' + encodeURIComponent('⚠️ ' + korErr(err)));
   }
 });
 

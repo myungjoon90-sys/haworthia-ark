@@ -24,7 +24,7 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-30';  // v37.7 속도 제한 · 다른 사람 사진 체크(하루 10개) (v37.5 club-29 인정 내역)
+const VERSION = 'club-34';  // v37.11 태그 검색 · v37.10 club-33 글쓰기 화면에선 글쓰기 단추 끔 (v37.9 club-32 목록 위치 기억 · 사진 편집 · v37.8 club-31 댓글 좋아요)
 // (예전) const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----
@@ -216,7 +216,7 @@ function mountClub(app, deps) {
     '＋ 팔로우', '팔로잉', '휴대폰 알림이 설정되었습니다.', '휴대폰 알림이 해제되었습니다.', '이 기기는 알림을 지원하지 않습니다.', '알림을 받으려면 권한 허용이 필요합니다. 휴대폰 설정에서 허용해 주세요.',
     '켜기', '끄기', '켜는 중…', '만드는 중…', '사진이 저장되었습니다.', '주소를 복사했습니다.', '사진을 만들지 못했습니다.',
     '{n}일 성장일기', '{n}일의 변화', '▼ {n}일 뒤', '기록 {n}개', '사진으로 보는 하월시아 성장 기록', '하월시아 클럽', '닫기',
-    '자르기', '사진 자르기 {i}/{n}', '다음', '완료', '원래대로', '끌어서 위치 조정 · 두 손가락으로 크기 조정', '끌어서 위치 조정 · 휠로 크기 조정',
+    '자르기', '사진 자르기 {i}/{n}', '다음', '완료', '원래대로', '사진 편집', '사진 편집 {i}/{n}', '자유 비율', '원본 전체', '밝기·대비·감마', '밝기', '대비', '감마', '모든 사진에 똑같이', '모든 사진에 같은 밝기·대비·감마를 넣었습니다.', '사진 전체를 자르지 않고 올립니다', '모서리를 끌어 자를 크기 조정 · 두 손가락으로 확대', '모서리를 끌어 자를 크기 조정 · 휠로 확대', '글을 다 쓰셨으면 아래 「{b}」을 눌러 주세요.', '지우기', '{n}장', '아직 사진 없음', '끌어서 위치 조정 · 두 손가락으로 크기 조정', '끌어서 위치 조정 · 휠로 크기 조정',
     '이전 사진', '다음 사진', '확인란에 「탈퇴」를 입력해 주세요.', '정말 탈퇴하시겠습니까? 삭제된 정보는 복구할 수 없습니다.', '탈퇴'];
   const _jsCache = {};
   function jsDict(lang) {
@@ -802,6 +802,12 @@ function mountClub(app, deps) {
     const all = q(`SELECT c.*, u.nick, u.ark_no, u.avatar, tu.nick to_nick FROM comments c LEFT JOIN users u ON u.id=c.user_id LEFT JOIN users tu ON tu.id=c.to_user_id
                    WHERE c.post_id=? ${req.isAdmin ? '' : 'AND c.hidden=0'} ORDER BY c.id`).all(id).filter((x) => !blk.has(x.user_id));
     const live = all.filter((x) => !x.deleted);
+    // v37.8 댓글 좋아요 (2026-12-09 사장님: 「댓글에 좋아요를 누를 수 있게」)
+    {
+      const ln = new Map(q('SELECT cl.comment_id id, COUNT(*) n FROM comment_likes cl JOIN comments c ON c.id=cl.comment_id WHERE c.post_id=? GROUP BY cl.comment_id').all(id).map((x) => [x.id, x.n]));
+      const mineL = req.user ? new Set(q('SELECT cl.comment_id id FROM comment_likes cl JOIN comments c ON c.id=cl.comment_id WHERE c.post_id=? AND cl.user_id=?').all(id, req.user.id).map((x) => x.id)) : new Set();
+      for (const x of live) { x.likes = ln.get(x.id) || 0; x.liked = mineL.has(x.id); }
+    }
     const ws = live.map((x) => ({ id: x.user_id, ref: x }));
     withTiers(ws).forEach((w) => { w.ref.tier = w.tier; w.ref.op = w.op; w.ref.breeder = w.breeder; });
     const kids = new Map();
@@ -863,7 +869,7 @@ function mountClub(app, deps) {
     for (const t of q('SELECT key, species FROM tags WHERE species IS NOT NULL').all()) spMap[t.key] = t.species;
     for (const t of q("SELECT key, merged_into FROM tags WHERE merged_into<>''").all()) { const to = resolveTag(t.key); if (spMap[to]) spMap[t.key] = spMap[to]; }
     const board = edit ? (edit.board || '') : (BOARD_NAME[req.query.board] ? req.query.board : (req.query.board ? 'free' : ''));
-    page(res, 'write', { srcDay: PACE.srcDay, board, boards: BOARDS, plants, popular, spList: speciesList(), spMap, pick: parseInt(req.query.plant, 10) || (edit ? edit.plant_id : 0), preTag, edit, title: edit ? '게시물 수정' : '사진 등록' });
+    page(res, 'write', { tab: 'write', srcDay: PACE.srcDay, board, boards: BOARDS, plants, popular, spList: speciesList(), spMap, pick: parseInt(req.query.plant, 10) || (edit ? edit.plant_id : 0), preTag, edit, title: edit ? '게시물 수정' : '사진 등록' });
   });
 
   // v35.8 게시판 목록 (/board?c=free|qna|info|share)
@@ -1548,7 +1554,7 @@ self.addEventListener('fetch',e=>{
       for (const pid of pids) {
         for (const ph of q('SELECT file, thumb FROM photos WHERE post_id=?').all(pid)) files.push(ph.file, ph.thumb);
         const cids = q('SELECT id FROM comments WHERE post_id=?').all(pid).map((x) => x.id);
-        for (const cid of cids) { q('DELETE FROM notifs WHERE comment_id=?').run(cid); q('DELETE FROM reports WHERE comment_id=?').run(cid); }
+        for (const cid of cids) { q('DELETE FROM notifs WHERE comment_id=?').run(cid); q('DELETE FROM reports WHERE comment_id=?').run(cid); q('DELETE FROM comment_likes WHERE comment_id=?').run(cid); }
         q('DELETE FROM comments WHERE post_id=?').run(pid);
         q('DELETE FROM photos WHERE post_id=?').run(pid);
         q('DELETE FROM post_tags WHERE post_id=?').run(pid);
@@ -1558,7 +1564,8 @@ self.addEventListener('fetch',e=>{
         q('UPDATE tags SET pinned_post=NULL WHERE pinned_post=?').run(pid);
       }
       q('DELETE FROM posts WHERE user_id=?').run(uid);
-      for (const c of q('SELECT id FROM comments WHERE user_id=?').all(uid)) { q('DELETE FROM notifs WHERE comment_id=?').run(c.id); q('DELETE FROM reports WHERE comment_id=?').run(c.id); }
+      for (const c of q('SELECT id FROM comments WHERE user_id=?').all(uid)) { q('DELETE FROM notifs WHERE comment_id=?').run(c.id); q('DELETE FROM reports WHERE comment_id=?').run(c.id); q('DELETE FROM comment_likes WHERE comment_id=?').run(c.id); }
+      q('DELETE FROM comment_likes WHERE user_id=?').run(uid);   // v37.8
       q('DELETE FROM comments WHERE user_id=?').run(uid);
       q('DELETE FROM likes WHERE user_id=?').run(uid);
       q('DELETE FROM follows WHERE follower_id=? OR followee_id=?').run(uid, uid);
@@ -1912,6 +1919,22 @@ self.addEventListener('fetch',e=>{
     res.json({ ok: true });
   });
 
+  // v37.8 댓글 좋아요 — 누르면 켜고 다시 누르면 끔 · 내 댓글은 못 누름 · 댓글 쓴 분에게 알림(같은 댓글은 30분에 한 번만 폰 알림)
+  r.post('/api/comments/:id/like', (req, res) => {
+    if (!needUser(req, res)) return;
+    const c = q(`SELECT c.id, c.user_id, c.post_id FROM comments c JOIN posts p ON p.id=c.post_id
+                 WHERE c.id=? AND c.hidden=0 AND c.deleted=0 AND p.hidden=0 AND p.deleted=0`).get(parseInt(req.params.id, 10));
+    if (!c) return fail(res, 404, '댓글이 없습니다.');
+    if (c.user_id === req.user.id) return fail(res, 400, '내 댓글에는 좋아요를 누를 수 없습니다.');
+    if (limited('clike:' + req.user.id, 600, DAY)) return fail(res, 429, '잠시 후 다시 시도해 주세요.');
+    const had = q('SELECT 1 FROM comment_likes WHERE comment_id=? AND user_id=?').get(c.id, req.user.id);
+    const lk = `clike:${c.id}:${req.user.id}`;
+    if (had) { q('DELETE FROM comment_likes WHERE comment_id=? AND user_id=?').run(c.id, req.user.id); notify.remove(lk); }
+    else { q('INSERT INTO comment_likes(comment_id,user_id,created_at) VALUES(?,?,?)').run(c.id, req.user.id, now()); notify.add(c.user_id, 'clike', { actor: req.user.id, post: c.post_id, comment: c.id, ukey: lk }); }
+    const n = q('SELECT COUNT(*) n FROM comment_likes WHERE comment_id=?').get(c.id).n;
+    res.json({ ok: true, liked: !had, n });
+  });
+
   r.post('/api/posts/:id/like', (req, res) => {
     if (!needUser(req, res)) return;
     const p = q('SELECT id, user_id FROM posts p WHERE id=? AND p.hidden=0 AND p.deleted=0').get(parseInt(req.params.id, 10));   // v35.8 게시판 글도 (좋아요·댓글)
@@ -2089,26 +2112,45 @@ self.addEventListener('fetch',e=>{
     if (tu && tu.id === req.user.id) return fail(res, 400, '본인은 신고할 수 없습니다.');
     if (limited('rep:' + req.user.id, 20, DAY)) return fail(res, 429, '신고가 너무 많습니다.');
     q('INSERT INTO reports(post_id,comment_id,user_id,reason,created_at,target_user_id) VALUES(?,?,?,?,?,?)').run(postId, cmtId, req.user.id, String(req.body.reason || '').slice(0, 200), now(), tu ? tu.id : null);
-    const what = postId ? '글 #' + postId : cmtId ? '댓글 #' + cmtId : '회원 ' + tu.nick;
-    if (messaging.sendAdminAlert) messaging.sendAdminAlert(`[하월시아 클럽] 신고 접수\n${what}\n${String(req.body.reason || '').slice(0, 60)}`).catch(() => {});
+    // v37.8 (2026-12-09 사장님: 「신고 접수 문자가 왔는데 이거 뭐야? 무슨 댓글인지도」) — 문자에 쓴 사람·내용 앞부분·바로 가는 주소
+    let what = postId ? '글 #' + postId : cmtId ? '댓글 #' + cmtId : '회원 ' + tu.nick, link = '';
+    try {
+      if (cmtId) {
+        const c = q('SELECT c.post_id, c.body, u.nick FROM comments c LEFT JOIN users u ON u.id=c.user_id WHERE c.id=?').get(cmtId);
+        if (c) { what += ` (${c.nick || '탈퇴'}: ${String(c.body || '').replace(/\s+/g, ' ').slice(0, 40)})`; link = `${originOf(req)}${req.B}/p/${c.post_id}#c${cmtId}`; }
+      } else if (postId) {
+        const p = q('SELECT p.body, u.nick FROM posts p LEFT JOIN users u ON u.id=p.user_id WHERE p.id=?').get(postId);
+        if (p) { what += ` (${p.nick || '탈퇴'}: ${String(p.body || '').replace(/\s+/g, ' ').slice(0, 30)})`; link = `${originOf(req)}${req.B}/p/${postId}`; }
+      }
+    } catch (e) { /* 문자는 그대로 */ }
+    if (messaging.sendAdminAlert) messaging.sendAdminAlert(`[하월시아 클럽] 신고 접수\n${what}\n까닭: ${String(req.body.reason || '').slice(0, 60)}\n신고한 분: ${req.user.nick}${link ? '\n' + link : ''}`).catch(() => {});
     res.json({ ok: true });
   });
 
-  // 태그 자동완성
-  r.get('/api/tags', async (req, res) => {
-    await arkData(1200);
-    const k = T.tagKey(req.query.q || '');
+  // 태그 자동완성 — 글쓰기(#입력)와 v37.11 태그 검색이 같이 씀
+  //  search: true 면 「내 온실 식물 이름」 후보는 뺌 (글쓰기용) · 합쳐진 옛 태그를 치면 지금 태그를 맨 앞에
+  function tagFind(k, user, opt) {
+    opt = opt || {};
+    const lim = opt.limit || 14;
     const out = [];
     const seen = new Set();
+    if (k && opt.search) {
+      const rk = resolveTag(k);
+      if (rk !== k) {
+        const x = q(`SELECT t.key, t.label, COUNT(p.id) n FROM tags t LEFT JOIN post_tags pt ON pt.tag_key=t.key LEFT JOIN posts p ON p.id=pt.post_id AND ${VISIBLE} WHERE t.key=? GROUP BY t.key`).get(rk);
+        if (x) { seen.add(x.key); out.push({ key: x.key, word: T.tagWord(x.label), label: x.label, n: x.n, ark: ark.official.has(x.key) }); }
+      }
+    }
     const rows = k
       ? q(`SELECT t.key, t.label, COUNT(p.id) n FROM tags t LEFT JOIN post_tags pt ON pt.tag_key=t.key LEFT JOIN posts p ON p.id=pt.post_id AND ${VISIBLE}
-           WHERE t.merged_into='' AND instr(t.key, ?)>0 GROUP BY t.key ORDER BY (substr(t.key,1,length(?))=?) DESC, n DESC LIMIT 12`).all(k, k, k)
+           WHERE t.merged_into='' AND instr(t.key, ?)>0 GROUP BY t.key ORDER BY (substr(t.key,1,length(?))=?) DESC, n DESC LIMIT ?`).all(k, k, k, Math.max(12, lim))
       : q(`SELECT t.key, t.label, COUNT(p.id) n FROM tags t JOIN post_tags pt ON pt.tag_key=t.key JOIN posts p ON p.id=pt.post_id AND ${VISIBLE}
-           WHERE t.merged_into='' GROUP BY t.key ORDER BY n DESC LIMIT 12`).all();
-    for (const x of rows) { seen.add(x.key); out.push({ key: x.key, word: T.tagWord(x.label), label: x.label, n: x.n, ark: ark.official.has(x.key) }); }
-    // v34.8: 내 온실 식물 이름도 후보로 (띄어 쓴 이름이어도 붙여서 넣음)
-    if (k && req.user) {
-      for (const p of q('SELECT name, tag_key FROM plants WHERE user_id=? AND deleted=0 AND tag_key<>\'\' ORDER BY id DESC LIMIT 200').all(req.user.id)) {
+           WHERE t.merged_into='' GROUP BY t.key ORDER BY n DESC LIMIT ?`).all(Math.max(12, lim));
+    for (const x of rows) { if (seen.has(x.key)) continue; seen.add(x.key); out.push({ key: x.key, word: T.tagWord(x.label), label: x.label, n: x.n, ark: ark.official.has(x.key) }); }
+    if (opt.search && k) out.sort((a, b) => ((b.key === k) - (a.key === k)) || (b.key.startsWith(k) - a.key.startsWith(k)) || (b.n - a.n));   // 똑같은 것 → 앞이 같은 것 → 사진 많은 것
+    // v34.8: 내 온실 식물 이름도 후보로 (띄어 쓴 이름이어도 붙여서 넣음) — 글쓰기 때만
+    if (k && user && !opt.search) {
+      for (const p of q('SELECT name, tag_key FROM plants WHERE user_id=? AND deleted=0 AND tag_key<>\'\' ORDER BY id DESC LIMIT 200').all(user.id)) {
         if (seen.has(p.tag_key) || !p.tag_key.includes(k)) continue;
         seen.add(p.tag_key); out.push({ key: p.tag_key, word: T.tagWord(p.name), label: p.name, n: 0, ark: false, mine: true });
       }
@@ -2120,9 +2162,37 @@ self.addEventListener('fetch',e=>{
         extra.push({ key: kk, word: T.tagWord(name), label: name, n: 0, ark: ark.official.has(kk), pre: kk.startsWith(k) });
       }
       extra.sort((a, b) => (b.ark - a.ark) || (b.pre - a.pre) || a.label.localeCompare(b.label, 'ko'));
-      out.push(...extra.slice(0, Math.max(0, 14 - out.length)));
+      out.push(...extra.slice(0, Math.max(0, lim - out.length)));
     }
-    res.json({ ok: true, list: out.slice(0, 14) });
+    return out.slice(0, lim);
+  }
+  // 친 글자와 똑같은 태그(합쳐진 옛 이름이면 지금 태그) — 없으면 ''
+  function exactTag(k) {
+    if (!k) return '';
+    const rk = resolveTag(k);
+    return (q('SELECT 1 FROM tags WHERE key=? AND merged_into=\'\'').get(rk) || ark.names.has(rk)) ? rk : '';
+  }
+  r.get('/api/tags', async (req, res) => {
+    await arkData(1200);
+    const search = req.query.for === 'search';
+    const k = T.tagKey(req.query.q || '');
+    const out = { ok: true, list: tagFind(k, req.user, { search, limit: search ? 20 : 14 }) };
+    if (search) out.exact = exactTag(k);   // 검색 화면 엔터: 이게 있으면 바로 그 태그 화면
+    res.json(out);
+  });
+
+  // v37.11 (2026-12-13 사장님: 「해시태그 검색 기능」 — B안 머리줄 🔍 → 검색 화면 · 태그를 고르면 그 태그 화면)
+  //  치는 동안 /api/tags?for=search 로 후보 · 최근 찾은 태그(이 폰에만) · 인기 태그
+  //  자바스크립트가 없어도: /search?q=미카 → 똑같은 태그가 있으면 그 태그 화면으로, 없으면 비슷한 태그 목록
+  r.get('/search', async (req, res) => {
+    await arkData(1200);
+    const qtext = String(req.query.q || '').slice(0, 60);
+    const k = T.tagKey(qtext);
+    const ex = exactTag(k);
+    if (ex) return res.redirect(req.B + '/t/' + encodeURIComponent(ex));
+    const list = k ? tagFind(k, req.user, { search: true, limit: 30 }) : [];
+    const popular = tagFind('', req.user, { search: true, limit: 20 });
+    page(res, 'search', { tab: 'search', qtext, list, popular, title: '태그 검색' });
   });
 
   // =============================================================
@@ -2225,7 +2295,10 @@ self.addEventListener('fetch',e=>{
         (SELECT ph.thumb FROM photos ph JOIN posts p ON p.id=ph.post_id WHERE p.plant_id=pl.id AND p.deleted=0 ORDER BY p.id DESC, ph.ord LIMIT 1) cover
       FROM plants pl JOIN users u ON u.id=pl.user_id WHERE pl.cert_status='pending' AND pl.deleted=0 ORDER BY pl.cert_at`).all();
     for (const p of pending) { try { p.info = JSON.parse(p.cert_info || '{}'); } catch (e) { p.info = {}; } }
-    const reports = q(`SELECT rp.*, u.nick, tu.nick target_nick FROM reports rp LEFT JOIN users u ON u.id=rp.user_id LEFT JOIN users tu ON tu.id=rp.target_user_id WHERE rp.done=0 ORDER BY rp.id DESC LIMIT 100`).all();
+    const reports = q(`SELECT rp.*, u.nick, tu.nick target_nick, c.post_id c_post, c.body c_body, c.hidden c_hidden, c.deleted c_deleted, cu.nick c_nick
+                       FROM reports rp LEFT JOIN users u ON u.id=rp.user_id LEFT JOIN users tu ON tu.id=rp.target_user_id
+                       LEFT JOIN comments c ON c.id=rp.comment_id LEFT JOIN users cu ON cu.id=c.user_id
+                       WHERE rp.done=0 ORDER BY rp.id DESC LIMIT 100`).all();   // v37.8 댓글 신고는 내용·쓴 사람까지
     const tagRows = q(`SELECT t.key, t.label, t.pinned_post, t.species, COUNT(p.id) n FROM tags t LEFT JOIN post_tags pt ON pt.tag_key=t.key LEFT JOIN posts p ON p.id=pt.post_id AND ${VISIBLE}
                        WHERE t.merged_into='' GROUP BY t.key ORDER BY n DESC, t.label LIMIT 600`).all();
     const typos = [];

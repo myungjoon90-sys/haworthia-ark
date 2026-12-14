@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>번식 인증 | ARK PROJECT</title>
+  <link rel="stylesheet" href="/fonts/fonts.css" />
+  <%# v37.9 (2026-12-10 사장님 C+D안) 로얄골드 번식 인증 — 입금 확인 → 발행 · 위탁 판매 → 구매자 적고 발행 · 반려 %>
+  <style>
+    :root { --gold:#D4AF37; --gold-soft:#E8D9A0; --line:rgba(212,175,55,0.22); }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:'Malgun Gothic','맑은 고딕','Apple SD Gothic Neo',sans-serif; background:linear-gradient(160deg,#1A3620,#0E1F12); color:#FBF8F0; min-height:100vh; padding:26px 14px 60px; }
+    .wrap { max-width:1100px !important; margin:0 auto; }
+    h1 { font-size:19px; font-weight:600; margin-bottom:6px; }
+    h2 { font-size:15px; margin:24px 0 10px; color:var(--gold-soft); }
+    h2 .n { font-size:12px; padding:2px 9px; border-radius:999px; background:rgba(212,175,55,0.18); margin-left:6px; color:#fff; }
+    .desc { font-size:12.5px; color:var(--gold-soft); opacity:0.85; margin-bottom:14px; line-height:1.8; }
+    .desc a { color:#fff; }
+    .flash { margin-bottom:14px; padding:12px 15px; border-radius:10px; font-size:13.5px; background:rgba(123,201,143,0.14); border:1px solid rgba(123,201,143,0.5); }
+    .flash.bad { background:rgba(180,50,50,0.18); border-color:rgba(220,100,100,0.5); color:#ffd9d9; }
+    .warn { margin-bottom:14px; padding:11px 14px; border-radius:10px; font-size:12.5px; background:rgba(230,140,60,0.10); border:1px solid rgba(230,160,80,0.5); line-height:1.7; }
+    .c { background:rgba(0,0,0,0.24); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:10px; display:flex; gap:14px; flex-wrap:wrap; }
+    .c .ph { display:flex; gap:6px; flex-wrap:wrap; }
+    .c .ph a { display:block; width:72px; height:72px; border-radius:8px; overflow:hidden; border:1px solid var(--line); background:#06130a; }
+    .c .ph img { width:100%; height:100%; object-fit:cover; display:block; }
+    .c .info { flex:1; min-width:230px; font-size:12.5px; line-height:1.75; color:var(--gold-soft); }
+    .c .info b { color:#fff; }
+    .c .t { font-size:14.5px; font-weight:700; color:#fff; }
+    .c .cap { display:inline-block; font-size:11px; padding:1px 8px; border-radius:999px; border:1px solid rgba(212,175,55,0.45); margin-left:6px; }
+    .c .cap.full { border-color:rgba(220,100,100,0.6); color:#F2C6C6; }
+    .c .money { font-size:14px; color:#F4DE9A; font-weight:700; }
+    .c .acts { flex-basis:100%; display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; border-top:1px dashed var(--line); padding-top:11px; }
+    .c .acts form { display:flex; gap:7px; flex-wrap:wrap; align-items:flex-end; margin:0; }
+    .c .acts label { display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--gold-soft); }
+    .c .acts input[type=text] { background:rgba(0,0,0,0.3); border:1px solid var(--line); color:#fff; border-radius:8px; padding:8px 10px; font-size:13px; min-width:120px; font-family:inherit; }
+    .go { font-size:13px; padding:10px 15px; border-radius:9px; border:0; font-weight:700; cursor:pointer; background:linear-gradient(180deg,#E6C75A,#D4AF37); color:#10220f; font-family:inherit; }
+    .no { font-size:12.5px; padding:9px 12px; border-radius:9px; background:transparent; cursor:pointer; border:1px solid rgba(220,100,100,0.55); color:#F2C6C6; font-family:inherit; }
+    .rj { display:none; }
+    .rj.on { display:flex; }
+    .done .c { opacity:.92; }
+    .codes { font-family:ui-monospace,Menlo,monospace; color:#fff; font-size:13px; }
+    .lab { margin-top:6px; font-size:11.5px; }
+    .lab a { color:#fff; }
+    .empty { padding:18px 0; font-size:13px; color:var(--gold-soft); opacity:.75; }
+    .log { font-size:11px; opacity:.65; white-space:pre-line; margin-top:4px; }
+  </style>
+</head>
+<body>
+  <%
+    function ph(v) { v = String(v || ''); if (v.indexOf('@') > 0) return v; var d = v.replace(/[^0-9]/g, ''); if (/^1\d{9}$/.test(d)) d = '0' + d; return /^01\d{8,9}$/.test(d) ? d.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3') : v; }
+    function won(n) { return (parseInt(String(n || '0').replace(/[^0-9]/g, ''), 10) || 0).toLocaleString('ko-KR'); }
+    function pics(a) { return String(a.사진 || '').split(/\s+/).filter(Boolean); }
+  %>
+  <div class="wrap">
+    <%- include('partials/nav', { active: 'breed', grades: grades }) %>
+    <h1>🌱 로얄골드 번식 인증</h1>
+    <div class="desc">
+      손님이 <a href="/breed" target="_blank">/breed</a> 에서 신청한 것입니다. 직접 판매는 판매가의 <b><%= info.pct %>%</b> 로열티 입금을 확인한 뒤 「발행」,
+      지양 위탁 판매는 팔렸을 때 구매자를 적고 「발행」(로열티 없음). 모체 1개당 1년 <b><%= info.cap %>개</b>까지 — 반려한 것은 안 셉니다.<br/>
+      발행하면 발급 대장(Plants)에 「모체넘버-P01」 줄이 생기고, 구매자에게 디지털 보증서 문자 · 신청인에게 완료 문자가 갑니다.
+    </div>
+    <% if (!info.bank) { %><div class="warn">⚠️ 로열티 입금 계좌가 아직 없습니다 — 손님 화면·문자에 「입금 계좌는 따로 안내」로 나갑니다. Railway 변수 <b>BREED_BANK</b> 에 「은행 계좌번호 예금주」를 넣으면 자동으로 안내됩니다.</div><% } %>
+    <% if (flash) { %><div class="flash <%= /^⚠️/.test(flash) ? 'bad' : '' %>"><%= flash %></div><% } %>
+
+    <% function card(a, kind) { %>
+      <div class="c">
+        <% if (pics(a).length) { %><div class="ph"><% pics(a).forEach(function (u) { %><a href="<%= u %>" target="_blank" rel="noopener"><img src="<%= u %>" alt="" loading="lazy"></a><% }); %></div><% } %>
+        <div class="info">
+          <div class="t"><%= a.모체번호 %> · <%= a.품종명 %> · <%= a.수량 %>개
+            <span class="cap <%= a._used > info.cap ? 'full' : '' %>">올해 이 모체 <%= a._used %>/<%= info.cap %></span></div>
+          <div>모체 넘버 <b><%= a.모체넘버 %></b></div>
+          <div>신청 <b><%= a.신청인 %></b> · <%= ph(a.신청인연락처) %> · <%= a.신청일시 %></div>
+          <div>번식 <b><%= a.번식방법 %></b> · <b><%= a.판매경로 %></b></div>
+          <% if (/직접/.test(a.판매경로)) { %>
+          <div>판매가 <b><%= won(a.판매가) %>원</b> × <%= a.수량 %>개 → 로열티 <span class="money"><%= won(a.로열티) %>원</span></div>
+          <% } else if (a.판매가) { %><div>판매가 <b><%= won(a.판매가) %>원</b> (위탁)</div><% } %>
+          <% if (a.구매자) { %><div>구매자 <b><%= a.구매자 %></b> · <%= ph(a.구매자연락처) %></div><% } %>
+          <% if (kind === 'done') { %>
+          <div class="codes"><%= String(a.번식번호 || '').split(/\s+/).filter(Boolean).join(' · ') %></div>
+          <div class="lab">발행 <%= a.발행일 %> · 보증서: <% String(a.번식번호 || '').split(/\s+/).filter(Boolean).forEach(function (c) { var p = c.match(/-P\d+$/); %><a href="/certificate/<%= encodeURIComponent((a.모체넘버 || a.모체번호) + (p ? p[0] : '')) %>" target="_blank"><%= c %></a> <% }); %></div>
+          <% } %>
+          <% if (a.처리기록) { %><div class="log"><%= a.처리기록 %></div><% } %>
+        </div>
+        <% if (kind === 'wait' || kind === 'consign') { %>
+        <div class="acts">
+          <form method="post" action="/admin/breed/issue" onsubmit="return confirm('<%= kind === 'wait' ? '로열티 ' + won(a.로열티) + '원 입금을 확인하셨나요? ' : '' %><%= a.모체번호 %> 번식 인증 <%= a.수량 %>개를 발행하고 구매자에게 보증서를 보냅니다.')">
+            <input type="hidden" name="row" value="<%= a._row %>"><input type="hidden" name="id" value="<%= a.신청ID %>">
+            <label>구매자<input type="text" name="buyer" value="<%= a.구매자 %>" placeholder="성함" required></label>
+            <label>구매자 연락처<input type="text" name="buyerPhone" value="<%= ph(a.구매자연락처) %>" placeholder="휴대폰 · 이메일" required></label>
+            <% if (kind === 'consign') { %><label>판매가 (참고)<input type="text" name="price" value="" placeholder="예: 150000" inputmode="numeric"></label><% } %>
+            <button class="go" type="submit"><%= kind === 'wait' ? '✅ 입금 확인 → 발행' : '✅ 판매됨 → 발행 (로열티 없음)' %></button>
+          </form>
+          <button class="no" type="button" onclick="this.nextElementSibling.classList.toggle('on')">반려</button>
+          <form class="rj" method="post" action="/admin/breed/reject">
+            <input type="hidden" name="row" value="<%= a._row %>"><input type="hidden" name="id" value="<%= a.신청ID %>">
+            <label>반려 까닭 (신청인에게 문자로 감)<input type="text" name="reason" placeholder="예: 사진에 모체 라벨이 안 보입니다" required style="min-width:260px"></label>
+            <button class="no" type="submit">반려하기</button>
+          </form>
+        </div>
+        <% } %>
+      </div>
+    <% } %>
+
+    <h2>💳 로열티 입금 기다림 (직접 판매)<span class="n"><%= wait.length %></span></h2>
+    <% if (!wait.length) { %><div class="empty">없습니다.</div><% } %>
+    <% wait.forEach(function (a) { card(a, 'wait'); }); %>
+
+    <h2>📦 지양 위탁 판매<span class="n"><%= consign.length %></span></h2>
+    <% if (!consign.length) { %><div class="empty">없습니다.</div><% } %>
+    <% consign.forEach(function (a) { card(a, 'consign'); }); %>
+
+    <div class="done">
+      <h2>✅ 발행 완료 (최근)<span class="n"><%= done.length %></span></h2>
+      <% if (!done.length) { %><div class="empty">아직 없습니다.</div><% } %>
+      <% done.forEach(function (a) { card(a, 'done'); }); %>
+    </div>
+    <% if (rejected.length) { %>
+    <h2>반려<span class="n"><%= rejected.length %></span></h2>
+    <% rejected.forEach(function (a) { card(a, 'rej'); }); %>
+    <% } %>
+  </div>
+</body>
+</html>

@@ -37,6 +37,12 @@ img{display:block;max-width:100%}
 .tabs a .ic{font-size:21px;line-height:1;filter:grayscale(1);opacity:.75}
 .tabs a.on{color:var(--green)} .tabs a.on .ic{filter:none;opacity:1}
 .tabs a.plus{color:#8A6510}
+/* v37.10 글쓰기 화면에서는 가운데 글쓰기 단추를 끔 (누르면 「등록」 안내만) */
+.tabs a.plus.off{color:#B9B2A0;cursor:default;-webkit-tap-highlight-color:transparent}
+.tabs a.plus.off .ic{background:#D9D3C3;box-shadow:none}
+.top .btn-w.off{background:#D9D3C3;color:#fff;cursor:default}
+#wsubmit.nudge{animation:wnudge .9s ease 2}
+@keyframes wnudge{0%,100%{transform:none;box-shadow:none}40%{transform:scale(1.04);box-shadow:0 0 0 5px rgba(184,145,58,.35)}}
 .tabs a.plus .ic{width:48px;height:48px;border-radius:50%;background:linear-gradient(180deg,#D8B65C,var(--gold));color:#fff;display:flex;align-items:center;justify-content:center;font-size:28px;filter:none;opacity:1;margin-top:-24px;margin-bottom:1px;box-shadow:0 4px 14px rgba(184,145,58,.45);border:3px solid #fff}
 .tabs a.ark .ic{filter:none;opacity:1}
 
@@ -67,7 +73,7 @@ img{display:block;max-width:100%}
 .ph{position:relative;background:#E9E5D8}
 .ph .strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .ph .strip::-webkit-scrollbar{display:none}
-.ph .strip img{flex:0 0 100%;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;scroll-snap-align:center}
+.ph .strip img{flex:0 0 100%;width:100%;height:auto;aspect-ratio:var(--ar,1);object-fit:contain;scroll-snap-align:center}
 .ph .dots{position:absolute;bottom:10px;left:0;right:0;display:flex;justify-content:center;gap:5px}
 .ph .dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.55)}
 .ph .dots i.on{background:#fff}
@@ -523,8 +529,30 @@ html.ck-open,html.ck-open body{overflow:hidden;overscroll-behavior:none}
 .ck-fr .v1{left:33.33%;top:0;bottom:0;width:1px}.ck-fr .v2{left:66.66%;top:0;bottom:0;width:1px}
 .ck-fr .h1{top:33.33%;left:0;right:0;height:1px}.ck-fr .h2{top:66.66%;left:0;right:0;height:1px}
 .ck-hint{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:12.5px;color:rgba(255,255,255,.75);pointer-events:none}
-.ck-tools{flex:0 0 auto;display:flex;justify-content:center;padding:12px 14px 4px}
-.ck-reset{background:none;border:1.5px dashed rgba(255,255,255,.4);color:rgba(255,255,255,.9);border-radius:999px;padding:7px 16px;font-size:13px;font-weight:700;cursor:pointer}
+.ck-tools{flex:0 0 auto;display:flex;justify-content:center;gap:8px;padding:8px 14px 4px;flex-wrap:wrap}
+.ck-reset,.ck-fx{background:none;border:1.5px dashed rgba(255,255,255,.4);color:rgba(255,255,255,.9);border-radius:999px;padding:7px 16px;font-size:13px;font-weight:700;cursor:pointer;position:relative}
+.ck-fx{border-style:solid}.ck-fx.on{background:rgba(226,194,122,.18);border-color:#E2C27A;color:#F1DDA6}
+.ck-fx.dot::after{content:'';position:absolute;top:3px;right:6px;width:7px;height:7px;border-radius:50%;background:#E2C27A}
+/* v37.9 비율 고르기 · 자유 비율 손잡이 · 밝기·대비·감마 */
+.ck-modes{flex:0 0 auto;display:flex;justify-content:center;gap:6px;padding:10px 12px 0}
+.ck-modes button{flex:0 1 auto;min-width:58px;border:1.5px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06);color:#fff;border-radius:10px;padding:7px 10px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.ck-modes button.on{border-color:#E2C27A;background:rgba(226,194,122,.2);color:#F1DDA6}
+.ck-h{display:none;position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:auto;touch-action:none;z-index:2}
+.ck-h::after{content:'';position:absolute;left:8px;top:8px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+.ck.free .ck-h{display:block}
+.ck-h.nw{left:0;top:0;cursor:nwse-resize}.ck-h.n{left:50%;top:0;cursor:ns-resize}.ck-h.ne{left:100%;top:0;cursor:nesw-resize}.ck-h.e{left:100%;top:50%;cursor:ew-resize}
+.ck-h.se{left:100%;top:100%;cursor:nwse-resize}.ck-h.s{left:50%;top:100%;cursor:ns-resize}.ck-h.sw{left:0;top:100%;cursor:nesw-resize}.ck-h.w{left:0;top:50%;cursor:ew-resize}
+.ck.full .ck-fr i{display:none}
+.ck.full .ck-stage{cursor:default}
+.ck-adj{flex:0 0 auto;padding:8px 16px 2px;display:flex;flex-direction:column;gap:2px}
+.ck-adj[hidden]{display:none}
+.ck-sl{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700}
+.ck-sl span{flex:0 0 auto;min-width:40px;color:rgba(255,255,255,.85)}
+.ck-sl input{flex:1;min-width:0;accent-color:#E2C27A;height:30px}
+.ck-v{flex:0 0 48px;border:0;background:none;color:rgba(255,255,255,.6);font-size:12.5px;font-weight:700;text-align:right;cursor:pointer;padding:4px 0}
+.ck-v.ch{color:#F1DDA6}
+.ck-adjall{text-align:right}
+.ck-all{border:0;background:none;color:#E2C27A;font-size:12.5px;font-weight:700;padding:4px 0;cursor:pointer;text-decoration:underline}
 .ck-strip{flex:0 0 auto;display:flex;justify-content:center;gap:8px;padding:10px 10px 14px;overflow-x:auto;min-height:14px}
 .ck-strip button{flex:0 0 auto;width:46px;height:46px;padding:0;border-radius:9px;overflow:hidden;border:2px solid transparent;opacity:.55;background:#222;cursor:pointer}
 .ck-strip button.on{border-color:#E2C27A;opacity:1}
@@ -760,6 +788,12 @@ html.evpop-on{overflow:hidden}
 .cmt.rply .tx{font-size:13.5px}
 .cmt .tx a.at{color:#2C6E49;font-weight:700;text-decoration:none}
 .cmt .tx small .rbtn{color:#2C6E49;font-weight:800;text-decoration:none}
+/* v37.8 댓글 좋아요 */
+.cmt .tx small .clk{display:inline-flex;align-items:center;gap:3px;color:#8A8370;font-weight:700;text-decoration:none;transition:transform .15s}
+.cmt .tx small .clk .h{font-size:14px;line-height:1}
+.cmt .tx small .clk.on{color:#D04A5A}
+.cmt .tx small .clk.pop{transform:scale(1.25)}
+.cmt .tx small .clk.own{color:#D04A5A;margin-left:8px}
 .cmt.del .ava{background:#EDE8DA;color:#B8B09A}
 .cmt .cdel{font-size:13px;color:#A49E8A}
 .rbar{display:flex;align-items:center;margin:0 14px;padding:7px 10px;background:#EEF3EA;border-radius:9px 9px 0 0;font-size:12px;color:#2C6E49}
@@ -810,3 +844,29 @@ html.evpop-on{overflow:hidden}
 
 /* v36.3 사진 올리는 칸: 남의 식물이면 출처 적기 안내 (흐리게) */
 .pick .srcnote{grid-column:1/-1;margin:-2px 2px 0;font-size:12px;line-height:1.5;color:var(--sub);opacity:.6;text-align:center}
+
+/* v37.11 태그 검색 */
+.top .srch{color:#2E4A2F}
+.top .srch.on{background:#2E4A2F;color:#fff;border-color:#2E4A2F}
+.sch{padding-top:6px}
+.sch [hidden]{display:none !important}
+/* 폰에서는 머리줄 「＋ 글쓰기」를 빼고(아래 가운데 ＋ 가 같은 일) 🔍 자리를 만듦 */
+@media (max-width:520px){.top .btn-w{display:none}}
+.schf{position:relative;align-items:center}
+.schf .hash{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:17px;font-weight:800;color:var(--gold);pointer-events:none}
+.schf input{padding-left:32px;padding-right:40px;font-size:16px}
+.schf .clr{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:50%;background:#EEEAE0;color:#6b7368;font-size:13px;cursor:pointer}
+.schf .clr[hidden]{display:none}
+.schres{list-style:none;margin:6px 0 0;padding:0;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.schres:empty{display:none}
+.schres li+li{border-top:1px solid var(--line)}
+.schres a{display:flex;align-items:center;gap:10px;padding:13px 15px;font-size:15px}
+.schres a b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--ink)}
+.schres a small{flex:0 0 auto;font-size:12.5px;color:var(--sub)}
+.schnone{margin:14px 2px;font-size:13.5px;color:var(--sub);line-height:1.7}
+.schsec .r{margin-left:auto;border:0;background:none;font-size:12.5px;color:var(--sub);text-decoration:underline;cursor:pointer;padding:0}
+.schrc,.schpop{flex-wrap:wrap;overflow:visible}
+.schpop .chip small{font-size:11px;color:var(--sub);font-weight:600}
+.rchip{display:inline-flex;align-items:center;gap:2px;padding:0 4px 0 0}
+.rchip a{padding:7px 4px 7px 13px}
+.rchip button{border:0;background:none;color:#9aa096;font-size:12px;width:24px;height:24px;cursor:pointer}

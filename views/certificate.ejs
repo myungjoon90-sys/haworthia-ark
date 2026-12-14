@@ -28,6 +28,8 @@
   // 공개 링크(QR)에서는 개인정보 숨김, 구매자 전용 링크(k 토큰)에서만 전체 표시
   const isFull = (typeof full !== 'undefined') ? !!full : true;
   const 상태zh = /정품/.test(상태) ? '正品認證' : '未認證';
+  // v37.9 로얄골드 번식 인증 (…-RG0506-P01) — 모체 넘버를 보여 주고 「번식 인증」 표시
+  const 번식 = (typeof breed !== 'undefined') && !!breed;
 %>
 <!DOCTYPE html>
 <html lang="ko">
@@ -82,7 +84,7 @@
     .signature { font-family:'Cormorant Garamond',serif; font-size:22px; color:#fff; }
     .signature small { display:block; font-family:'Noto Serif KR','Malgun Gothic','맑은 고딕',serif; font-size:10px; color:var(--gold2); letter-spacing:2px; margin-top:3px; }
     .seal { width:82px; height:82px; border-radius:50%; background:radial-gradient(circle at 35% 30%, var(--sealA), var(--gold) 58%, var(--sealB)); color:var(--g3); display:flex; flex-direction:column; align-items:center; justify-content:center; font-family:'Playfair Display',serif; font-size:10px; letter-spacing:1px; border:2px solid var(--gold2); box-shadow:0 6px 16px rgba(0,0,0,0.45); flex-shrink:0; }
-    .badges { display:flex; align-items:center; gap:10px; margin-top:18px; }
+    .badges { display:flex; align-items:center; gap:10px; margin-top:18px; flex-wrap:wrap; }
     .status-badge { font-size:11px; letter-spacing:2px; color:var(--g3); background:var(--gold2); padding:4px 14px; border-radius:20px; font-weight:700; }
     .grade-badge { font-size:10px; letter-spacing:3px; color:var(--gold); border:1px solid var(--gold); padding:4px 12px; border-radius:20px; }
     /* 등급별 하단 무늬 */
@@ -144,7 +146,9 @@
       <div class="info">
         <% if (육종가) { %><div class="row"><span class="k tr" data-zh="培育者">육종가</span><span class="v"><%= 육종가 %></span></div><% } %>
         <% if (육종연도) { %><div class="row"><span class="k tr" data-zh="培育年份">육종 연도</span><span class="v"><%= 육종연도 %></span></div><% } %>
-        <% if (교배) { %><div class="row"><span class="k tr" data-zh="交配資訊">교배 정보</span><span class="v"><%= 교배 %></span></div><% } %>
+        <% if (번식) { %><div class="row"><span class="k tr" data-zh="母株（原本）">모체 (원본 로얄골드)</span><span class="v"><%= 모본 %></span></div>
+        <div class="row"><span class="k tr" data-zh="認證">인증</span><span class="v tr" data-zh="皇家金 繁殖認證（營養繁殖）">로얄골드 번식 인증 (영양번식)</span></div>
+        <% } else if (교배) { %><div class="row"><span class="k tr" data-zh="交配資訊">교배 정보</span><span class="v"><%= 교배 %></span></div><% } %>
         <% if (마커) { %><div class="row"><span class="k tr" data-zh="DNA標記">DNA 마커</span><span class="v"><%= 마커 %></span></div><% } %>
         <% if (소유자 && isFull) { %><div class="row"><span class="k tr" data-zh="購買者">구매자</span><span class="v"><%= 소유자 %></span></div><% } %>
         <% if (발급일) { %><div class="row"><span class="k tr" data-zh="發放日期">발급일</span><span class="v"><%= 발급일 %></span></div><% } %>
@@ -177,6 +181,7 @@
       <div class="badges">
         <span class="status-badge tr" data-zh="<%= 상태zh %>"><%= 상태 %></span>
         <% if (gradeEn) { %><span class="grade-badge"><%= gradeEn %> GRADE</span><% } %>
+        <% if (번식) { %><span class="grade-badge tr" data-zh="繁殖認證">번식 인증 · PROPAGATED</span><% } %>
       </div>
       <div style="font-size:10.5px; color:var(--gold2); opacity:0.75; margin-top:10px; letter-spacing:0.5px;">
         <span class="tr" data-zh="※ 等級每年更新，但以購買年度所屬等級為準。">※ 등급은 매년 갱신되나, 구매 연도에 해당하는 등급으로 인정됩니다.</span>

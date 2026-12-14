@@ -43,6 +43,7 @@ function makeNotify({ db, q, T, I18N, DEV }) {
       case 'comment': return { title: t('{nick}님이 댓글을 남겼습니다.', { nick }), body: snippet(n.comment_body, 80), url: `p/${n.post_id}#c${n.comment_id}` };
       case 'reply': return { title: t('{nick}님이 답글을 남겼습니다.', { nick }), body: snippet(n.comment_body, 80), url: `p/${n.post_id}#c${n.comment_id}` };   // v36.0 대댓글
       case 'like': return { title: t('{nick}님이 회원님의 게시물을 좋아합니다.', { nick }), body: snippet(n.post_body, 60), url: `p/${n.post_id}` };
+      case 'clike': return { title: t('{nick}님이 회원님의 댓글을 좋아합니다.', { nick }), body: snippet(n.comment_body, 60), url: `p/${n.post_id}#c${n.comment_id}` };   // v37.8
       case 'follow': return { title: t('{nick}님이 회원님을 팔로우합니다.', { nick }), body: t('온실 바로가기'), url: `u/${encodeURIComponent(nick)}` };
       case 'newpost': return { title: t('{nick}님의 새 사진', { nick }), body: snippet(n.post_body, 80), url: `p/${n.post_id}` };
       case 'diary': {
@@ -110,8 +111,8 @@ function makeNotify({ db, q, T, I18N, DEV }) {
       .run(userId, kind, opts.actor || null, opts.post || null, opts.comment || null, opts.tag || null, ukey, now());
     if (!info.changes) return false;
     // 폰 알림
-    if (kind === 'like') {
-      const k = userId + ':' + opts.post;
+    if (kind === 'like' || kind === 'clike') {
+      const k = userId + ':' + (kind === 'clike' ? 'c' + opts.comment : opts.post);
       const last = likeThrottle.get(k) || 0;
       if (now() - last < 30 * 60 * 1000) return true;
       likeThrottle.set(k, now());
@@ -136,11 +137,12 @@ function makeNotify({ db, q, T, I18N, DEV }) {
     const out = [];
     const likeAt = new Map();
     for (const r of rows) {
-      if (r.kind === 'like') {
-        const g = likeAt.get(r.post_id);
+      if (r.kind === 'like' || r.kind === 'clike') {   // v37.8 댓글 좋아요도 댓글마다 한 줄
+        const gk = r.kind === 'clike' ? 'c' + r.comment_id : r.post_id;
+        const g = likeAt.get(gk);
         if (g) { g.others++; if (!r.read_at) g.unread = true; continue; }
         const item = hydrate(Object.assign({}, r, { others: 0, unread: !r.read_at }));
-        likeAt.set(r.post_id, item); out.push(item);
+        likeAt.set(gk, item); out.push(item);
       } else {
         out.push(hydrate(Object.assign({}, r, { unread: !r.read_at })));
       }

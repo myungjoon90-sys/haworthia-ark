@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>로얄골드 번식 인증 신청 | ARK PROJECT</title>
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="지양하월시아 로얄골드 번식 인증 신청" />
+  <meta property="og:description" content="번식하신 로얄골드를 판매하실 때 번식 인증 넘버와 디지털 보증서를 발행해 드립니다." />
+  <link rel="stylesheet" href="/fonts/fonts.css" />
+  <%# v37.9 (2026-12-10 사장님 C+D안) 로얄골드 번식 인증 — 직접 판매는 판매가의 20% 로열티 · 지양 위탁은 로열티 없음 · 모체 1개당 1년 10개 (숫자는 lib/breed.js) %>
+  <style>
+    :root { --gold:#D4AF37; --gold-soft:#E8D9A0; --paper:#FBF8F0; --line:rgba(212,175,55,0.22); }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:'Noto Serif KR','Malgun Gothic','맑은 고딕','Apple SD Gothic Neo',serif; background:linear-gradient(160deg,#1A3620,#0E1F12); color:var(--paper); min-height:100vh; padding:30px 14px 60px; }
+    .wrap { max-width:540px; margin:0 auto; }
+    .head { text-align:center; margin-bottom:22px; }
+    .crest { width:44px; height:44px; margin:0 auto 12px; border:1.5px solid var(--gold); border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--gold); font-size:20px; }
+    .logo { font-family:'Playfair Display',serif; color:var(--gold); letter-spacing:3px; font-size:15px; }
+    h1 { font-size:19px; font-weight:500; color:#fff; margin-top:12px; letter-spacing:1px; }
+    .lead { font-size:13px; line-height:1.8; color:var(--gold-soft); opacity:0.9; margin-top:10px; }
+    .rules { background:rgba(212,175,55,0.08); border:1px solid var(--line); border-radius:12px; padding:16px 18px; font-size:13px; line-height:1.85; color:var(--gold-soft); margin-bottom:18px; }
+    .rules b { color:#fff; font-weight:600; }
+    .rules .ex { display:block; margin:4px 0 8px; padding:8px 10px; border-radius:8px; background:rgba(0,0,0,0.25); font-family:ui-monospace,Menlo,monospace; font-size:12.5px; color:#fff; letter-spacing:.3px; }
+    .rules li { margin-left:18px; }
+    .rules a { color:#fff; }
+    .panel { background:rgba(0,0,0,0.22); border:1px solid var(--line); border-radius:14px; padding:22px 20px; }
+    label.f { display:block; font-size:13px; color:var(--gold-soft); margin:16px 0 7px; }
+    label.f:first-child { margin-top:0; }
+    input[type=text], input[type=tel], input[type=number] { width:100%; padding:13px 12px; border-radius:7px; font-size:15px; border:1px solid rgba(212,175,55,0.30); background:rgba(255,255,255,0.06); color:#fff; font-family:inherit; }
+    input:focus { outline:none; border-color:var(--gold); }
+    .hint { font-size:11.5px; color:var(--gold-soft); opacity:0.7; margin-top:5px; line-height:1.6; }
+    .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .chips { display:flex; gap:7px; flex-wrap:wrap; }
+    .chips label { display:flex; align-items:center; gap:6px; padding:10px 13px; border-radius:9px; border:1px solid rgba(212,175,55,0.35); background:rgba(255,255,255,0.04); font-size:13.5px; cursor:pointer; color:#fff; }
+    .chips input { accent-color:var(--gold); }
+    .chips label:has(input:checked) { border-color:var(--gold); background:rgba(212,175,55,0.16); }
+    .route { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+    .route label { display:block; padding:13px 12px; border-radius:11px; border:1px solid rgba(212,175,55,0.35); background:rgba(255,255,255,0.04); cursor:pointer; line-height:1.5; }
+    .route label:has(input:checked) { border-color:var(--gold); background:rgba(212,175,55,0.16); }
+    .route input { accent-color:var(--gold); margin-right:6px; }
+    .route b { color:#fff; font-size:14px; }
+    .route small { display:block; color:var(--gold-soft); font-size:12px; margin-top:3px; }
+    .fee { margin-top:10px; padding:11px 13px; border-radius:9px; background:rgba(212,175,55,0.12); border:1px solid rgba(212,175,55,0.45); font-size:13.5px; color:#fff; line-height:1.6; }
+    .fee b { color:#F4DE9A; font-size:16px; }
+    .pbtns { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .pbtns .pbtn { display:flex; align-items:center; justify-content:center; gap:4px; margin:0; min-height:48px; padding:12px 8px; text-align:center; border:1px solid rgba(212,175,55,0.45); background:rgba(212,175,55,0.12); color:var(--gold-soft); border-radius:8px; font-size:13px; cursor:pointer; }
+    .thumbs { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+    .thumbs img { width:72px; height:72px; object-fit:cover; border-radius:8px; border:1px solid var(--line); }
+    .agree { display:flex; gap:9px; align-items:flex-start; margin-top:20px; font-size:12px; line-height:1.75; color:var(--gold-soft); }
+    .agree input { margin-top:4px; accent-color:var(--gold); }
+    button.submit { width:100%; margin-top:20px; padding:15px; border:none; border-radius:9px; background:linear-gradient(180deg,#E6C75A,#D4AF37); color:#10220f; font-size:16px; font-weight:700; letter-spacing:1px; cursor:pointer; font-family:inherit; }
+    .alert { margin-bottom:16px; padding:16px 18px; border-radius:12px; font-size:13.5px; line-height:1.85; }
+    .alert.error { background:rgba(180,50,50,0.18); border:1px solid rgba(220,100,100,0.5); color:#ffd9d9; }
+    .alert.error a { color:#fff; }
+    .alert.ok { background:rgba(212,175,55,0.12); border:1px solid rgba(212,175,55,0.5); color:var(--gold-soft); }
+    .alert.ok b { color:#fff; }
+    .pay { margin:10px 0 4px; padding:12px 14px; border-radius:10px; background:rgba(0,0,0,0.3); color:#fff; font-size:14px; line-height:1.8; }
+    .after { display:flex; flex-direction:column; gap:9px; margin:16px 0 8px; }
+    .abtn { display:block; text-align:center; padding:13px 14px; border-radius:12px; border:1px solid rgba(212,175,55,0.55); color:var(--gold-soft); text-decoration:none; font-size:14.5px; font-weight:700; background:rgba(0,0,0,0.2); }
+    .abtn.main { background:linear-gradient(180deg,#E6C75A,#D4AF37); color:#10220f; border-color:#D4AF37; }
+    .foot { text-align:center; font-size:11px; color:var(--gold-soft); opacity:0.55; margin-top:22px; line-height:1.8; }
+    [hidden] { display:none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <%- include('partials/crest') %>
+      <div class="logo">ARK PROJECT · BY JIYANG</div>
+      <h1>로얄골드 번식 인증 신청</h1>
+      <div class="lead">
+        분양받으신 로얄골드를 번식하셨나요?<br/>
+        판매하실 때 <b style="color:#fff">번식 인증 넘버</b>와 구매자님의 <b style="color:#fff">디지털 보증서</b>를 발행해 드립니다.
+      </div>
+    </div>
+
+    <div class="rules">
+      ✦ 번식 인증 넘버 = 모체 넘버 뒤에 번식 순번
+      <span class="ex">JY-OC-C22-25-RG0506-<b style="color:#F4DE9A">P01</b></span>
+      ✦ <b>직접 판매</b>: 판매가의 <b><%= info.pct %>%</b>를 로열티로 받고 발행합니다.<br/>
+      ✦ <b>지양 위탁 판매</b>: 로열티 없이 발행합니다 (위탁 수수료로 대신).<br/>
+      ✦ 모체 1개당 <b>1년에 <%= info.cap %>개</b>까지 (매년 1월 1일 새로 셉니다).<br/>
+      ✦ 자구·분주·잎꽂이 등 <b>영양번식</b>만 인정합니다. 실생(씨앗)은 모체와 유전자가 달라 대상이 아니며, 조직배양은 금지입니다.<br/>
+      ✦ 모체를 <b>정품 등록하신 연락처</b>로 신청해 주세요. 아직 등록 전이면 <a href="/royal">정품 등록하기 →</a>
+    </div>
+
+    <% if (error) { %>
+    <div class="alert error">⚠️ <%= error %><% if (typeof needRoyal !== 'undefined' && needRoyal) { %><br/><a href="/royal?n=<%= encodeURIComponent(needRoyal) %>">→ <%= needRoyal %> 정품 등록하기</a><% } %></div>
+    <% } %>
+
+    <% if (result) { %>
+    <div class="alert ok">
+      <% if (result.direct) { %>
+      ✅ <b><%= result.code %> (<%= result.variety %>)</b> 번식 인증 <b><%= result.qty %>개</b> 신청이 접수되었습니다.
+      <div class="pay">
+        로열티 <b style="color:#F4DE9A;font-size:17px"><%= result.fee.toLocaleString('ko-KR') %>원</b><br/>
+        <small style="opacity:.8">판매가 <%= result.price.toLocaleString('ko-KR') %>원 × <%= result.qty %>개의 <%= info.pct %>%</small><br/>
+        <% if (info.bank) { %>입금 계좌: <b><%= info.bank %></b><br/>입금자명: <b><%= result.name %></b><% } else { %>입금 계좌는 문자로 곧 따로 안내드립니다.<% } %>
+      </div>
+      입금이 확인되면 번식 인증 넘버를 발행하고 구매자 <b><%= result.buyer %></b> 님께 디지털 보증서를 문자로 보내 드립니다.
+      <% } else { %>
+      ✅ <b><%= result.code %> (<%= result.variety %>)</b> <b><%= result.qty %>개</b> — 지양 위탁 판매 신청이 접수되었습니다.<br/><br/>
+      개체를 지양하월시아로 보내 주세요. 판매되면 구매자님께 번식 인증 보증서를 발행해 드립니다. <b>로열티는 없습니다.</b>
+      <% } %>
+      <br/><small style="opacity:.75">올해 이 모체로 <%= Math.max(0, result.left) %>개 더 신청하실 수 있습니다.</small>
+    </div>
+    <div class="after">
+      <a class="abtn main" href="/breed">➕ 다른 번식 인증 신청하기</a>
+      <a class="abtn" href="/about">방주 메인으로</a>
+    </div>
+    <% } else { %>
+    <div class="panel">
+      <form method="post" action="/breed" enctype="multipart/form-data" id="breedForm">
+        <label class="f">모체 로얄골드 넘버</label>
+        <input type="text" name="number" value="<%= form.number || '' %>" placeholder="예: RG0506 (또는 넘버 전체)" />
+        <div class="hint">번식에 쓴 <b>모체</b>의 넘버입니다. 라벨 끝의 RG 넘버만 적어도 됩니다.</div>
+        <label class="f">품종명 (모체 라벨에 적힌 이름)</label>
+        <input type="text" name="vname" value="<%= form.vname || '' %>" placeholder="예: 매" />
+
+        <div class="row2">
+          <div><label class="f">성함</label><input type="text" name="name" value="<%= form.name || '' %>" placeholder="예: 홍길동" /></div>
+          <div><label class="f">연락처</label><input type="text" name="phone" value="<%= form.phone || '' %>" placeholder="01012345678 · 이메일" autocomplete="tel" /></div>
+        </div>
+        <div class="hint">모체를 정품 등록하신 휴대폰 번호(해외 손님은 이메일 · Overseas: email · 海外客户请填邮箱)로 적어 주세요.</div>
+
+        <label class="f">번식 방법</label>
+        <div class="chips">
+          <% Object.keys(info.methods).forEach(function (k) { %>
+          <label><input type="radio" name="method" value="<%= k %>" <%= (form.method || 'cut') === k ? 'checked' : '' %> /> <%= info.methods[k] %></label>
+          <% }); %>
+        </div>
+        <input type="text" name="methodEtc" id="methodEtc" value="<%= form.methodEtc || '' %>" placeholder="어떤 방법인지 짧게 (예: 줄기꽂이)" style="margin-top:8px" <%= form.method === 'etc' ? '' : 'hidden' %> />
+
+        <label class="f">수량 (이번에 판매할 번식묘 수)</label>
+        <input type="number" name="qty" id="qty" min="1" max="<%= info.cap %>" value="<%= form.qty || '1' %>" inputmode="numeric" />
+
+        <label class="f">판매 방법</label>
+        <div class="route">
+          <label><input type="radio" name="route" value="direct" <%= (form.route || 'direct') === 'direct' ? 'checked' : '' %> /><b>직접 판매</b><small>판매가의 <%= info.pct %>% 로열티 · 팔릴 때 신청</small></label>
+          <label><input type="radio" name="route" value="consign" <%= form.route === 'consign' ? 'checked' : '' %> /><b>지양 위탁 판매</b><small>로열티 없음 · 지양이 팔아 드림</small></label>
+        </div>
+
+        <div id="directBox" <%= form.route === 'consign' ? 'hidden' : '' %>>
+          <label class="f">판매가 (1개당, 원)</label>
+          <input type="text" name="price" id="price" value="<%= form.price || '' %>" placeholder="예: 150000" inputmode="numeric" />
+          <div class="fee" id="feeBox" hidden>로열티 <b id="feeV">0</b>원 <small id="feeH" style="opacity:.75"></small></div>
+          <div class="row2">
+            <div><label class="f">구매자 성함</label><input type="text" name="buyer" value="<%= form.buyer || '' %>" placeholder="예: 김구매" /></div>
+            <div><label class="f">구매자 연락처</label><input type="text" name="buyerPhone" value="<%= form.buyerPhone || '' %>" placeholder="01098765432 · 이메일" /></div>
+          </div>
+          <div class="hint">번식 인증 보증서는 <b>구매자님</b> 앞으로 발행되어 이 연락처로 갑니다.</div>
+        </div>
+        <div id="consignBox" class="hint" style="margin-top:10px" <%= form.route === 'consign' ? '' : 'hidden' %>>지양으로 개체를 보내 주시면 판매되는 대로 구매자님께 보증서를 발행해 드립니다.</div>
+
+        <label class="f">사진 (필수 · 4장까지)</label>
+        <div class="pbtns">
+          <label class="pbtn">📁 사진 선택<input type="file" name="photos" id="bFiles" accept="image/*" multiple style="display:none;" /></label>
+          <label class="pbtn">📷 바로 촬영<input type="file" id="bCam" accept="image/*" capture="environment" style="display:none;" /></label>
+        </div>
+        <div class="hint">모체(라벨이 보이게)와 번식묘가 함께 나온 사진을 올려 주세요. 잘못 고른 사진은 눌러서 뺄 수 있습니다.</div>
+        <div class="thumbs" id="bThumbs"></div>
+
+        <div class="agree">
+          <input type="checkbox" name="agree" id="agree" />
+          <label for="agree" style="margin:0;">
+            [필수] 위 번식 인증 조건에 동의합니다. 판매가를 사실과 다르게 적으면 번식 인증이 취소될 수 있습니다.
+            신청인·구매자의 성함·연락처와 사진은 번식 인증 확인, 보증서 발행·발송, 소유 이력 관리에만 이용하며 동의 없이 제3자에게 제공하지 않습니다.
+          </label>
+        </div>
+        <button class="submit" type="submit">번식 인증 신청하기</button>
+      </form>
+    </div>
+    <% } %>
+
+    <div class="foot">
+      지양하월시아 · 방주 프로젝트<br/>
+      번식 인증 보증서는 구매자님 앞으로 발행됩니다.
+    </div>
+  </div>
+  <script>
+    (function () {
+      var f = document.getElementById('breedForm'); if (!f) return;
+      var PCT = <%= info.pct %>;
+      var price = document.getElementById('price'), qty = document.getElementById('qty');
+      function won(n) { return Math.round(n).toLocaleString('ko-KR'); }
+      function fee() {
+        var p = parseInt(String(price.value).replace(/[^0-9]/g, ''), 10) || 0, q = parseInt(qty.value, 10) || 0;
+        var box = document.getElementById('feeBox');
+        if (!p || !q) { box.hidden = true; return; }
+        box.hidden = false;
+        document.getElementById('feeV').textContent = won(Math.floor(p * q * PCT / 100 / 10) * 10);
+        document.getElementById('feeH').textContent = '(' + won(p) + '원 × ' + q + '개 × ' + PCT + '%)';
+      }
+      price.addEventListener('input', function () { var d = price.value.replace(/[^0-9]/g, ''); price.value = d ? (+d).toLocaleString('ko-KR') : ''; fee(); });
+      qty.addEventListener('input', fee); fee();
+      Array.prototype.forEach.call(f.querySelectorAll('input[name=route]'), function (r) {
+        r.addEventListener('change', function () { var c = f.querySelector('input[name=route]:checked').value === 'consign'; document.getElementById('directBox').hidden = c; document.getElementById('consignBox').hidden = !c; });
+      });
+      Array.prototype.forEach.call(f.querySelectorAll('input[name=method]'), function (r) {
+        r.addEventListener('change', function () { document.getElementById('methodEtc').hidden = f.querySelector('input[name=method]:checked').value !== 'etc'; });
+      });
+      // 사진: 긴 변 2000px 로 줄여서 (정품 등록 화면과 같은 방식) · 4장까지 · 촬영한 것도 더함
+      var files = [], inp = document.getElementById('bFiles'), cam = document.getElementById('bCam'), th = document.getElementById('bThumbs'), busy = 0;
+      function shrink(file) {
+        return new Promise(function (ok) {
+          if (!file || !/^image\/(jpe?g|png|webp)$/i.test(file.type || '') || file.size < 900 * 1024) return ok(file);
+          var url = URL.createObjectURL(file), im = new Image();
+          im.onload = function () {
+            var s = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight));
+            var c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+            c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+            c.toBlob(function (b) { ok(b && b.size < file.size ? new File([b], (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }) : file); }, 'image/jpeg', 0.88);
+          };
+          im.onerror = function () { URL.revokeObjectURL(url); ok(file); };
+          im.src = url;
+        });
+      }
+      function sync() {
+        try { var dt = new DataTransfer(); files.forEach(function (x) { dt.items.add(x); }); inp.files = dt.files; } catch (x) {}
+        th.innerHTML = ''; files.forEach(function (x, j) { var i = document.createElement('img'); i.src = URL.createObjectURL(x); i.title = '누르면 빼기'; i.onclick = function () { files.splice(j, 1); sync(); }; th.appendChild(i); });
+      }
+      function add(list) {
+        var a = Array.prototype.slice.call(list || []).slice(0, 4 - files.length);
+        if (!a.length) { if (list && list.length) alert('사진은 4장까지 올릴 수 있습니다.'); return; }
+        busy++;
+        Promise.all(a.map(shrink)).then(function (r) { files = files.concat(r).slice(0, 4); busy--; sync(); }, function () { busy--; });
+      }
+      inp.addEventListener('change', function () { add(Array.prototype.slice.call(inp.files)); });
+      cam.addEventListener('change', function () { add(cam.files); cam.value = ''; });
+      f.addEventListener('submit', function (e) {
+        if (busy) { e.preventDefault(); alert('사진을 준비하는 중입니다. 잠시 뒤 다시 눌러 주세요.'); return; }
+        if (!inp.files.length) { e.preventDefault(); alert('모체와 번식묘가 함께 나온 사진을 올려 주세요.'); }
+      });
+    })();
+  </script>
+</body>
+</html>

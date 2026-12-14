@@ -3245,5 +3245,155 @@ module.exports = {
   "Photo source",
   "照片出处",
   "照片出處"
+ ],
+ "좋아요": [
+  "Like",
+  "赞",
+  "讚"
+ ],
+ "{nick}님이 회원님의 댓글을 좋아합니다.": [
+  "{nick} liked your comment.",
+  "{nick} 赞了你的评论。",
+  "{nick} 對你的留言按了讚。"
+ ],
+ "<b>{nick}</b>님 외 {n}명이 회원님의 댓글을 좋아합니다: “{text}”": [
+  "<b>{nick}</b> and {n} others liked your comment: “{text}”",
+  "<b>{nick}</b> 等 {n} 人赞了你的评论：“{text}”",
+  "<b>{nick}</b> 等 {n} 人對你的留言按了讚：「{text}」"
+ ],
+ "<b>{nick}</b>님이 회원님의 댓글을 좋아합니다: “{text}”": [
+  "<b>{nick}</b> liked your comment: “{text}”",
+  "<b>{nick}</b> 赞了你的评论：“{text}”",
+  "<b>{nick}</b> 對你的留言按了讚：「{text}」"
+ ],
+ "댓글이 없습니다.": [
+  "Comment not found.",
+  "评论不存在。",
+  "留言不存在。"
+ ],
+ "내 댓글에는 좋아요를 누를 수 없습니다.": [
+  "You can't like your own comment.",
+  "不能给自己的评论点赞。",
+  "不能對自己的留言按讚。"
+ ],
+ "잠시 후 다시 시도해 주세요.": [
+  "Please try again in a moment.",
+  "请稍后再试。",
+  "請稍後再試。"
+ ],
+ "사진 편집": [
+  "Edit photo",
+  "编辑照片",
+  "編輯照片"
+ ],
+ "사진 편집 {i}/{n}": [
+  "Edit photo {i}/{n}",
+  "编辑照片 {i}/{n}",
+  "編輯照片 {i}/{n}"
+ ],
+ "원본 전체": [
+  "Full photo",
+  "完整原图",
+  "完整原圖"
+ ],
+ "밝기·대비·감마": [
+  "Brightness · Contrast · Gamma",
+  "亮度·对比度·伽马",
+  "亮度·對比度·伽馬"
+ ],
+ "밝기": [
+  "Brightness",
+  "亮度",
+  "亮度"
+ ],
+ "대비": [
+  "Contrast",
+  "对比度",
+  "對比度"
+ ],
+ "감마": [
+  "Gamma",
+  "伽马",
+  "伽馬"
+ ],
+ "모든 사진에 똑같이": [
+  "Apply to all photos",
+  "应用到所有照片",
+  "套用到所有照片"
+ ],
+ "모든 사진에 같은 밝기·대비·감마를 넣었습니다.": [
+  "Applied the same brightness, contrast and gamma to all photos.",
+  "已将相同的亮度、对比度和伽马应用到所有照片。",
+  "已將相同的亮度、對比度和伽馬套用到所有照片。"
+ ],
+ "사진 전체를 자르지 않고 올립니다": [
+  "The whole photo will be uploaded without cropping",
+  "将上传完整照片，不裁剪",
+  "將上傳完整照片，不裁切"
+ ],
+ "모서리를 끌어 자를 크기 조정 · 두 손가락으로 확대": [
+  "Drag the corners to resize · Pinch to zoom",
+  "拖动边角调整裁剪范围 · 双指放大",
+  "拖曳邊角調整裁切範圍 · 雙指放大"
+ ],
+ "모서리를 끌어 자를 크기 조정 · 휠로 확대": [
+  "Drag the corners to resize · Scroll to zoom",
+  "拖动边角调整裁剪范围 · 滚轮放大",
+  "拖曳邊角調整裁切範圍 · 滾輪放大"
+ ],
+ "자유 비율": [
+  "Free",
+  "自由比例",
+  "自由比例"
+ ],
+ "글을 다 쓰셨으면 아래 「{b}」을 눌러 주세요.": [
+  "When you're done, tap \"{b}\" below.",
+  "写完后请点下方的「{b}」。",
+  "寫完後請點下方的「{b}」。"
+ ],
+ "태그 검색": [
+  "Tag search",
+  "标签搜索",
+  "標籤搜尋"
+ ],
+ "품종명·태그 찾기 (예: 미카엘)": [
+  "Search varieties or tags (e.g. Michael)",
+  "搜索品种名·标签（例：米卡埃尔）",
+  "搜尋品種名·標籤（例：米卡埃爾）"
+ ],
+ "지우기": [
+  "Clear",
+  "清除",
+  "清除"
+ ],
+ "아직 사진 없음": [
+  "No photos yet",
+  "暂无照片",
+  "暫無照片"
+ ],
+ "찾는 태그가 없습니다. 띄어쓰기 없이 품종명 일부만 적어 보세요.": [
+  "No matching tags. Try typing just part of the variety name, without spaces.",
+  "没有找到标签。请不加空格，只输入品种名的一部分试试。",
+  "沒有找到標籤。請不加空格，只輸入品種名的一部分試試。"
+ ],
+ "최근 찾은 태그": [
+  "Recent searches",
+  "最近搜索",
+  "最近搜尋"
+ ],
+ "모두 지우기": [
+  "Clear all",
+  "全部清除",
+  "全部清除"
+ ],
+ "인기 태그": [
+  "Popular tags",
+  "热门标签",
+  "熱門標籤"
+ ],
+ "품종별로 모아 보려면": [
+  "To browse by variety, see the",
+  "按品种浏览请看",
+  "按品種瀏覽請看"
  ]
 };

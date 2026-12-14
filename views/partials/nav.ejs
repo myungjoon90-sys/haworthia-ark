@@ -4,7 +4,7 @@
   var G = [
     { k: 'reg',  label: '등록·발송', href: '/admin/new', subs: [ { k: 'new', label: '개체등록＋보증서발송', href: '/admin/new' }, { k: 'resend', label: '재발송', href: '/admin/resend' } ] },
     { k: 'book', label: '장부', href: '/admin/sheet/' + encodeURIComponent((grades || [])[0] || '녹박'), subs: (grades || []).map(function (g) { return { k: 'sheet-' + g, label: g, href: '/admin/sheet/' + encodeURIComponent(g) }; }) },
-    { k: 'cust', label: '손님', href: '/admin/submissions', subs: [ { k: 'submissions', label: '제출승인', href: '/admin/submissions' }, { k: 'members', label: '회원', href: '/admin/members' }, { k: 'history', label: '이력', href: '/admin/history' } ] },
+    { k: 'cust', label: '손님', href: '/admin/submissions', subs: [ { k: 'submissions', label: '제출승인', href: '/admin/submissions' }, { k: 'members', label: '회원', href: '/admin/members' }, { k: 'history', label: '이력', href: '/admin/history' }, { k: 'breed', label: '🌱 번식 인증', href: '/admin/breed' } ] },
     { k: 'gal',  label: '갤러리', href: '/admin/gallery', subs: [ { k: 'gallery', label: '갤러리 사진', href: '/admin/gallery' } ] },
     { k: 'more', label: '더보기', href: '/admin/dashboard', subs: [ { k: 'dashboard', label: '대시보드', href: '/admin/dashboard' }, { k: 'settings', label: '⚙ 설정', href: '/admin/settings' }, { k: 'ledger-sync', label: '📥 장부 맞추기', href: '/admin/ledger-sync' } ] },
   ];

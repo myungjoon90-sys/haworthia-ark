@@ -59,7 +59,7 @@
       <% if (result.품종명) { %><div class="r-name"><%= result.품종명 %></div><% } %>
       <% if (result.status === 'certified') { %>
       <span class="r-badge ok">✓ 정품 인증</span>
-      <div class="r-desc">방주 명부에 정품으로 인증된 개체입니다.<% if (result.등급) { %> (<%= result.등급 %> 등급)<% } %></div>
+      <div class="r-desc">방주 명부에 정품으로 인증된 개체입니다.<% if (/번식/.test(result.등급 || '')) { %> (로얄골드 번식 인증)<% } else if (result.등급) { %> (<%= result.등급 %> 등급)<% } %></div>
       <% } else if (result.status === 'pending') { %>
       <span class="r-badge wait">등록 확인 중</span>
       <div class="r-desc">등록 신청이 접수되어 관리자 확인 중인 개체입니다.</div>
