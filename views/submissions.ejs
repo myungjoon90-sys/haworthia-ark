@@ -42,6 +42,22 @@
     .edf button { font-size:13px; padding:10px 14px; border-radius:9px; border:0; font-weight:700; cursor:pointer; background:linear-gradient(180deg,#E6C75A,#D4AF37); color:#10220f; }
     .edf button.cx { background:transparent; border:1px solid var(--line); color:var(--gold-soft); font-weight:400; }
     .edf .eh { flex-basis:100%; font-size:11.5px; color:var(--gold-soft); opacity:.8; }
+    /* v37.15 재발행 */
+    .s .acts button.ri { font-size:12.5px; padding:9px 12px; border-radius:9px; background:transparent; cursor:pointer; font-family:inherit; border:1px solid rgba(230,160,60,0.6); color:#F4D3A0; }
+    .rif { display:none; flex-basis:100%; gap:8px; flex-wrap:wrap; align-items:flex-end; border-top:1px dashed rgba(230,160,60,0.55); padding-top:12px; margin-top:4px; }
+    .rif.on { display:flex; }
+    .rif label { display:flex; flex-direction:column; gap:4px; font-size:11.5px; color:#F4D3A0; }
+    .rif input { background:rgba(0,0,0,0.3); border:1px solid rgba(230,160,60,0.55); color:#fff; border-radius:8px; padding:9px 10px; font-size:13.5px; width:160px; text-transform:uppercase; }
+    .rif button { font-size:13px; padding:10px 14px; border-radius:9px; border:0; font-weight:700; cursor:pointer; background:linear-gradient(180deg,#F0B860,#D98E2B); color:#2a1600; }
+    .rif button.cx { background:transparent; border:1px solid var(--line); color:var(--gold-soft); font-weight:400; }
+    .rif .eh { flex-basis:100%; font-size:11.5px; color:#F4D3A0; opacity:.85; line-height:1.6; }
+    .rlist { margin-top:28px; }
+    .rlist h2 { font-size:16px; margin:0 0 10px; color:var(--gold-soft); }
+    .rlist table { width:100%; border-collapse:collapse; font-size:12.5px; }
+    .rlist th, .rlist td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+    .rlist th { color:var(--gold-soft); font-weight:600; }
+    .rlist .arw { color:#F4D3A0; white-space:nowrap; }
+    .rlist small { opacity:.7; }
     .undo { display:inline-block; margin-left:10px; font-size:12.5px; padding:6px 12px; border-radius:8px; border:1px solid rgba(123,201,143,0.6); background:transparent; color:#BFE8C8; cursor:pointer; }
     .flash { margin-bottom:14px; padding:12px 15px; border-radius:10px; font-size:13.5px; background:rgba(123,201,143,0.14); border:1px solid rgba(123,201,143,0.5); }
     .rv { margin-bottom:22px; padding:14px 15px; border-radius:12px; background:rgba(230,140,60,0.08); border:1px solid rgba(230,160,80,0.5); }
@@ -144,8 +160,16 @@
           <input type="hidden" name="tab" value="<%= x.탭 %>"><input type="hidden" name="row" value="<%= x.행 %>"><input type="hidden" name="who" value="<%= x.제출자명 %>"><input type="hidden" name="label" value="<%= gname(x.탭) %> <%= x.코드 || x.넘버 %> <%= x.품종 || '' %>">
           <button class="del" type="submit">🗑 삭제</button>
         </form>
+        <button class="ri" type="button" data-reissue>🔁 재발행</button>
         <a class="go" href="/admin/new?num=<%= encodeURIComponent(x.넘버) %>&owner=<%= encodeURIComponent(x.제출자명) %>&phone=<%= encodeURIComponent(ph(x.연락처)) %>">승인 · 보증서 발급 →</a>
       </div>
+      <%# v37.15 재발행 — 새 번호는 사장님이 적음 %>
+      <form class="rif" method="post" action="/admin/submissions/reissue" onsubmit="var c=this.code.value.trim(); if(!c){alert('새 번호를 적어 주세요.');return false;} return confirm('<%= (x.코드 || x.넘버).replace(/'/g, '') %> <%= String(x.품종 || '').replace(/'/g, '') %> — <%= String(x.제출자명).replace(/'/g, '') %> 님\n\n새 번호 「' + c.toUpperCase() + '」 로 재발행할까요?\n\n· 장부에 그 번호 줄이 있으면 그 줄로, 없으면 맨 아래에 새 줄을 만들어 라벨 글자를 복사합니다\n· 예전 줄에는 「재발행 → 새 번호」 가 남습니다\n· 다음 화면(보증서 발급)에 새 넘버가 자동으로 들어갑니다');">
+        <input type="hidden" name="tab" value="<%= x.탭 %>"><input type="hidden" name="row" value="<%= x.행 %>"><input type="hidden" name="who" value="<%= x.제출자명 %>">
+        <label>새 번호<input name="code" placeholder="<%= /골드/.test(x.탭) ? 'G0123' : /로얄/.test(x.탭) ? 'RG0850' : 'JY-…' %>" autocomplete="off"></label>
+        <button type="submit">재발행하고 발급하러 가기 →</button><button class="cx" type="button" data-reissue>취소</button>
+        <div class="eh">번호가 겹친 개체를 새 번호로 다시 발급합니다. 장부에 새 번호 줄을 미리 적어 두셨으면 그 줄로 옮기고, 없으면 맨 아래에 새 줄(A열 번호 + 라벨 글자 복사)을 만듭니다. <% if (!/골드|로얄/.test(x.탭)) { %>이 등급은 전체 넘버(JY-…)로 적어 주세요.<% } else { %>번호만(<%= /골드/.test(x.탭) ? 'G0123 · 123' : 'RG0850 · 850' %>) 적으면 됩니다.<% } %></div>
+      </form>
       <form class="edf" method="post" action="/admin/submissions/edit">
         <input type="hidden" name="tab" value="<%= x.탭 %>"><input type="hidden" name="row" value="<%= x.행 %>"><input type="hidden" name="who" value="<%= x.제출자명 %>"><input type="hidden" name="code0" value="<%= x.코드 || x.넘버 %>">
         <label>성함<input name="name" value="<%= x.제출자명 %>" required maxlength="40"></label>
@@ -157,11 +181,35 @@
     </div>
     <% }); %>
     <% if (!subs.length) { %><div class="empty">확인 대기 중인 제출이 없습니다. ✦</div><% } %>
+
+    <%# v37.15 재발행 목록 (구글 시트 「재발행」 탭) %>
+    <div class="rlist" id="reissues">
+      <h2>🔁 재발행 목록 <small><%= (typeof reissues !== 'undefined' && reissues) ? reissues.length : 0 %>건 · 구글 시트 「재발행」 탭</small></h2>
+      <% if (typeof reissues === 'undefined' || !reissues || !reissues.length) { %>
+        <div class="empty" style="padding:16px 0">아직 재발행한 것이 없습니다.</div>
+      <% } else { %>
+      <table>
+        <tr><th>일시</th><th>예전 → 새 번호</th><th>품종</th><th>손님</th></tr>
+        <% reissues.forEach(function (z) { %>
+        <tr>
+          <td><%= z['일시'] %><br><small><%= z['등급'] %></small></td>
+          <td class="arw"><%= z['예전 번호'] %><br>→ <%= z['새 번호'] %><br><small><%= z['예전 줄'] %> → <%= z['새 줄'] %> · <%= z['어떻게'] %></small></td>
+          <td><%= z['품종명'] %></td>
+          <td><%= z['성함'] %><br><small><%= ph(z['연락처']) %></small></td>
+        </tr>
+        <% }); %>
+      </table>
+      <% } %>
+    </div>
   </div>
   <script>
   // v37.3 ✏️ 수정 → 그 카드 아래 고치는 칸 열기/닫기
   document.querySelectorAll('[data-edit]').forEach(function (b) {
     b.addEventListener('click', function () { var f = b.closest('.s').querySelector('.edf'); f.classList.toggle('on'); if (f.classList.contains('on')) f.querySelector('input[name=name]').focus(); });
+  });
+  // v37.15 🔁 재발행 → 새 번호 칸 열기/닫기
+  document.querySelectorAll('[data-reissue]').forEach(function (b) {
+    b.addEventListener('click', function () { var f = b.closest('.s').querySelector('.rif'); f.classList.toggle('on'); if (f.classList.contains('on')) f.querySelector('input[name=code]').focus(); });
   });
   </script>
 </body>

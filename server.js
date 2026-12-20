@@ -309,6 +309,8 @@ app.get('/admin/new', requireLogin, (req, res) => {
   if (q.vname) form.variety = String(q.vname);
   if (q.owner) form.owner = String(q.owner);
   if (q.phone) form.phone = String(q.phone);
+  if (q.grade && sheets.GRADE_TABS[q.grade]) form.grade = String(q.grade);   // v37.15 재발행: 등급도 미리 골라 둠
+  if (q.reissue) form.reissue = String(q.reissue).slice(0, 80);           // v37.15 재발행: 예전 번호 (보증서 문자에 한 줄)
   res.render('register', { error: null, result: null, form, grades: Object.keys(sheets.GRADE_TABS) });
 });
 
@@ -455,15 +457,16 @@ function photoNearStamp(req, stamp) {
   return best ? photoUrl(req, best) : '';
 }
 app.get('/admin/submissions', requireLogin, async (req, res) => {
-  let unmatched = [];
+  let unmatched = [], reissues = [];
+  try { reissues = await sheets.listReissues(100); } catch (e) { console.warn('[재발행 목록] 읽기 실패:', e.message); }   // v37.15
   try { unmatched = await sheets.listUnmatchedSubmissions(); unmatched.forEach((u) => { if (!u.사진) u.사진 = photoNearStamp(req, u.제출일시); }); } catch (e) { console.warn('[검토 목록] 제출로그 읽기 실패:', e.message); }
   const flash = String(req.query.m || '').slice(0, 200);
   try {
     const subs = await sheets.listPendingSubmissions();
-    res.render('submissions', { subs, unmatched, flash, grades: Object.keys(sheets.GRADE_TABS), error: null, q: sheetQueueView(req), canUndo: req.query.undo === '1' && !!req.session.subUndo });
+    res.render('submissions', { subs, unmatched, reissues, flash, grades: Object.keys(sheets.GRADE_TABS), error: null, q: sheetQueueView(req), canUndo: req.query.undo === '1' && !!req.session.subUndo });
   } catch (err) {
     console.error(err);
-    res.render('submissions', { subs: [], unmatched, flash, grades: Object.keys(sheets.GRADE_TABS), error: korErr(err), q: sheetQueueView(req), canUndo: false });
+    res.render('submissions', { subs: [], unmatched, reissues, flash, grades: Object.keys(sheets.GRADE_TABS), error: korErr(err), q: sheetQueueView(req), canUndo: false });
   }
 });
 // =============================================================
@@ -499,6 +502,31 @@ app.post('/admin/submissions/undo', requireLogin, async (req, res) => {
     delete req.session.subUndo;
     res.redirect('/admin/submissions?m=' + encodeURIComponent(`↩ 되돌렸습니다 — ${u.rec.제출자명} 님 등록이 다시 승인 목록에 있습니다.`));
   } catch (e) { res.redirect('/admin/submissions?m=' + encodeURIComponent('⚠️ ' + korErr(e))); }
+});
+// =============================================================
+// v37.15 (2026-12-20 사장님: 「번호가 중복되는 게 있어서… 새로운 번호로 재발행」 · 「새 번호는 내가 알아서 적을게」)
+//  🔁 재발행 — 사장님이 적은 새 번호 줄로 손님 등록을 옮기고 → 예전 줄 등록상태 「재발행 → 새 번호」 → 「재발행」 탭 기록
+//  → 보증서 발급 화면으로 (새 넘버 · 구매자 · 연락처 · 품종 · 등급 자동 입력, 문자에 「이전 번호와 겹쳐…」 한 줄)
+// =============================================================
+app.post('/admin/submissions/reissue', requireLogin, async (req, res) => {
+  try {
+    const tab = String(req.body.tab || ''), row = parseInt(req.body.row, 10);
+    const cur = await pendingRowFor(tab, row, req.body.who);
+    const want = String(req.body.code || '').trim();
+    if (!want) throw new Error('새 번호를 적어 주세요.');
+    const r = await sheets.reissueLabel(tab, row, want);
+    const newShown = r.code || r.full;
+    await sheets.updateRoyalRow(tab, r.rowNumber, { 제출자명: cur.제출자명, 제출자연락처: cur.제출자연락처, 제출일: cur.제출일, 등록상태: '제출완료(확인대기)', 제출사진: cur.제출사진 });
+    await sheets.updateRoyalRow(tab, row, { 등록상태: `재발행 → ${newShown}` });
+    const when = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+    try {
+      await sheets.appendReissue({ 일시: when, 등급: r.key || tab, '예전 번호': r.oldFull && r.oldShown !== r.oldFull ? `${r.oldShown} (${r.oldFull})` : r.oldShown, '새 번호': r.full,
+        품종명: r.vname || '', 성함: cur.제출자명, 연락처: cur.제출자연락처, '예전 줄': `${row}행`, '새 줄': `${r.rowNumber}행`, 어떻게: r.made });
+    } catch (e) { console.warn('[재발행] 기록 탭에 못 적음:', e.message); }
+    console.log(`[재발행] ${tab} ${row}행 ${r.oldShown} → ${r.rowNumber}행 ${r.full} (${cur.제출자명}) · ${r.made}`);
+    const q = new URLSearchParams({ num: r.full, owner: cur.제출자명, phone: cur.제출자연락처, vname: r.vname || '', grade: r.key || '', reissue: r.oldShown });
+    res.redirect('/admin/new?' + q.toString());
+  } catch (e) { res.redirect('/admin/submissions?m=' + encodeURIComponent('⚠️ 재발행 못 함: ' + korErr(e))); }
 });
 app.post('/admin/submissions/edit', requireLogin, async (req, res) => {
   try {
@@ -649,10 +677,12 @@ app.post('/admin/new', requireLogin, upload.single('photo'), async (req, res) =>
     let sendInfo = null;
     if (form['고객전화']) {
       const url = ownerCertUrl(req, form['고유번호']);
+      const reissueOld = String(b.reissue || '').trim().slice(0, 80);   // v37.15 재발행 안내
       const sendResult = await messaging.sendCertificate({
         to: form['고객전화'],
         name: form['소유자'] || '',
         url,
+        note: reissueOld ? `이전 번호(${reissueOld})와 겹쳐 새 번호로 다시 발급했습니다.\n새 번호: ${form['고유번호']}` : '',
       });
       const plant = await sheets.findById(form['고유번호']);
       if (plant) {
@@ -679,7 +709,7 @@ app.post('/admin/new', requireLogin, upload.single('photo'), async (req, res) =>
     });
   } catch (err) {
     console.error(err);
-    const viewForm = { grade: form['등급'], plantId: form['고유번호'], variety: form['품종명'], breeder: form['육종가'], bredYear: form['육종연도'], mother: form['모본'], father: form['부본'], dna: form['DNA마커'], owner: form['소유자'], history: form['소유이력'], adminMsg: form['관리자메시지'], phone: form['고객전화'] };
+    const viewForm = { grade: form['등급'], plantId: form['고유번호'], variety: form['품종명'], breeder: form['육종가'], bredYear: form['육종연도'], mother: form['모본'], father: form['부본'], dna: form['DNA마커'], owner: form['소유자'], history: form['소유이력'], adminMsg: form['관리자메시지'], phone: form['고객전화'], reissue: String(b.reissue || '').slice(0, 80) };   // v37.15 재발행 표시 유지
     res.render('register', { error: korErr(err), form: viewForm, result: null, grades: Object.keys(sheets.GRADE_TABS) });
   }
 });

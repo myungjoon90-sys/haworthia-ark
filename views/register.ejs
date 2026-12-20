@@ -81,6 +81,11 @@
 
     <div class="main-grid nopanel" id="mainGrid">
     <form method="post" action="/admin/new" enctype="multipart/form-data">
+      <% if (form['reissue']) { %>
+      <%# v37.15 재발행으로 넘어옴 %>
+      <div style="margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(230,160,60,.6);background:rgba(230,160,60,.12);color:#F4D3A0;font-size:13.5px;line-height:1.6">🔁 <b>재발행</b> — 이전 번호 <b><%= form['reissue'] %></b> 대신 새 넘버 <b><%= form['plantId'] %></b> 로 발급합니다. 보증서 문자에 「이전 번호와 겹쳐 새 번호로 다시 발급했습니다」 한 줄이 들어갑니다.</div>
+      <input type="hidden" name="reissue" value="<%= form['reissue'] %>">
+      <% } %>
       <div class="panel">
         <div class="section-head"><span class="dot"></span><h2>기본 정보</h2><span class="req-note">★ 필수 입력</span></div>
         <table class="form">
@@ -89,7 +94,7 @@
             <td>
               <select name="grade" id="gradeSel">
                 <option value="">— 등급 선택 (선택하면 넘버 자동 제안) —</option>
-                <% grades.forEach(function (g) { %><option value="<%= g %>"><%= g %></option><% }); %>
+                <% grades.forEach(function (g) { %><option value="<%= g %>"<%= form['grade'] === g ? ' selected' : '' %>><%= g %></option><% }); %>
               </select>
               <div class="hint">선택한 등급 시트의 맨 아래 넘버에 이어서 다음 넘버가 자동으로 만들어지고, 연도(예: 26)는 올해로 자동 반영됩니다.</div>
             </td>
@@ -97,7 +102,7 @@
           <tr>
             <th><span class="star">★</span>고유번호 (넘버)</th>
             <td>
-              <input type="text" name="plantId" id="plantId" value="<%= form['plantId'] || '' %>" placeholder="등급을 선택하면 자동 입력됩니다" />
+              <input type="text" name="plantId" id="plantId" value="<%= form['plantId'] || '' %>" placeholder="등급을 선택하면 자동 입력됩니다"<%= form['plantId'] ? ' data-keep=1' : '' %> />
               <div id="numStatus" class="hint"></div>
             </td>
           </tr>
@@ -196,7 +201,10 @@
       fetch('/api/next-number?grade=' + encodeURIComponent(g))
         .then(function (r) { return r.json(); })
         .then(function (d) {
-          if (d.ok) {
+          if (d.ok && plantId.getAttribute('data-keep') && plantId.value) {
+            // v37.15 제출승인·재발행에서 넘어온 넘버는 그대로 둠 (등급을 골라도 덮어쓰지 않음)
+            numStatus.textContent = '✔ 넘어온 넘버를 그대로 씁니다. (' + d.tab + ' 맨 아래 다음 넘버는 ' + d.suggest + ')';
+          } else if (d.ok) {
             plantId.value = d.suggest;
             numStatus.textContent = '✔ ' + d.tab + ' 시트 맨 아래 넘버(' + d.last + ') 다음 번호입니다. 수정도 가능합니다.';
           } else {
