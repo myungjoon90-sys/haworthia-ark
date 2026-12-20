@@ -1,0 +1,90 @@
+<%- include('_head') %>
+<% var BD = (typeof board !== 'undefined' && board) ? board : ''; %>
+<form id="writeform" data-plant="<%= pick || '' %>" <% if (edit) { %>data-edit="<%= edit.id %>"<% } %> data-board="<%= BD %>" data-blur="<%= BLUR.block %>,<%= BLUR.hold %>,<%= BLUR.small %>">
+  <div style="padding:16px 0 4px;display:flex;align-items:center"><h1 style="font-size:20px"><%= BD ? (edit ? t('게시판 글 수정') : t('게시판 글쓰기')) : (edit ? t('게시물 수정') : t('사진 등록')) %></h1><span id="photocount" style="margin-left:auto;font-size:13px;color:var(--sub)"></span></div>
+
+  <% if (BD) { %>
+  <%# v35.8 게시판: 말머리 · 제목 (사진은 넣어도 되고 안 넣어도 됨) %>
+  <div class="bchips" id="bcat" style="margin-top:6px"><% boards.forEach(function (b) { %><button type="button" data-c="<%= b[0] %>" class="<%= BD === b[0] ? 'on' : '' %>"><%= t(b[1]) %></button><% }); %></div>
+  <input class="in" id="btitle" maxlength="80" placeholder="<%= t('제목') %>" value="<%= edit ? (edit.title || '') : '' %>" style="margin:4px 0 10px">
+  <% } %>
+  <% if (!edit) { %>
+  <div class="pick">
+    <label><input type="file" accept="image/*" capture="environment"><span>📷</span><%= t('사진 찍기') %></label>
+    <label><input type="file" accept="image/*" multiple><span>🖼️</span><%= t('갤러리에서 (10장까지)') %></label>
+  </div>
+  <div class="thumbs" id="thumbs"></div>
+  <p class="hint" style="margin-top:6px"><%= t('사진을 누르면 대표 사진으로 바뀝니다. ✂를 누르면 표시 영역을 다시 지정할 수 있습니다.') %></p>
+  <% } else { %>
+  <%# v34.9 (2026-12-07 사장님: 「대표 사진 변경이 안 되는데 가능하게」) — 수정 화면에서 사진을 누르면 대표(첫 번째)로 %>
+  <div class="thumbs" id="ethumbs"><% edit.photos.forEach(function (p, i) { %><button type="button" class="t<%= i === 0 ? ' rep' : '' %>" data-ph="<%= p.id %>" aria-label="<%= t('대표') %>"><img src="<%= B %>/media/<%= p.thumb %>" alt=""><% if (i === 0) { %><span class="one"><%= t('대표') %></span><% } %></button><% }); %></div>
+  <% if (BD) { %><%# v36.0 게시판 글: 안내 문구를 게시판에 맞게 %>
+  <p class="hint"><%= edit.photos.length > 1 ? t('말머리·제목·내용을 고칠 수 있습니다. 사진을 누르면 맨 앞 사진이 바뀝니다.') : t('말머리·제목·내용을 고칠 수 있습니다.') %></p>
+  <% } else { %>
+  <p class="hint"><%= edit.photos.length > 1 ? t('사진을 누르면 대표 사진으로 바뀝니다. 사진 추가·삭제는 할 수 없습니다.') : t('사진은 변경할 수 없습니다. 내용과 식물만 수정할 수 있습니다.') %></p>
+  <% } %>
+  <% } %>
+  <% if (!BD) { %><%# v37.7 (2026-12-09 사장님: 「인스타그램에서 퍼오는 건 하루 10개 — 체크창 만들어 줘」) — v36.3 흐린 안내 대신 체크 + 출처 칸 %>
+  <div class="srcbox<%= edit && edit.src ? ' on' : '' %>" id="srcbox" data-left="">
+    <label class="srcchk"><input type="checkbox" id="src_on"<%= edit && edit.src ? ' checked' : '' %>><span>📷 <%= t('다른 사람 사진이에요 (인스타그램 등에서 가져옴)') %></span></label>
+    <input class="in" id="srcin" maxlength="120" placeholder="<%= t('출처 — 예: @닉네임 · 인스타그램') %>" value="<%= edit ? (edit.src || '') : '' %>">
+    <p class="srchint" id="srchint"><%= t('본인 식물이 아닌 사진은 체크하고 출처를 적어 주세요. 다른 사람 사진은 하루 {n}개까지 올릴 수 있습니다.', { n: srcDay }) %></p>
+  </div>
+  <% } %>
+
+  <% if (!BD) { %>
+  <label class="f"><%= t('식물 선택') %> <span style="font-weight:400;color:var(--sub)">— <%= t('선택하면 내 온실에 성장 기록으로 저장됩니다') %></span></label>
+  <%# v37.4 (2026-12-08 사장님: 「식물 선택을 두 줄로 · ＋새 식물은 왼쪽 끝에」) — 두 줄로 옆으로 넘김 %>
+  <div class="plpick two" id="plpick">
+    <button type="button" data-id="new" class="newpl">＋ <%= t('새 식물') %></button>
+    <button type="button" data-id="" class="<%= !pick ? 'on' : '' %>"><%= t('선택 안 함') %></button>
+    <% plants.forEach(function (p) { %><button type="button" data-id="<%= p.id %>" data-tag="<%= p.tag_key %>" class="<%= pick === p.id ? 'on' : '' %>"><%= p.cert_status === 'ok' ? '🛡' : '🌱' %> <%= p.name %></button><% }); %>
+  </div>
+  <div id="newplant" style="display:none;margin-top:8px">
+    <input class="in" id="newplantname" maxlength="40" placeholder="<%= t('예: 미카엘의 심장 1호 · 콤포트 큰 촉') %>">
+    <p class="hint" style="margin-top:5px"><%= t('보증서가 있는 식물은 등록 후 식물 화면에서 「보증서 연결」을 눌러 주세요.') %></p>
+  </div>
+
+  <label class="f"><%= t('종') %> <span style="font-weight:400;color:var(--sub)">— <%= t('#품종명을 입력하면 자동으로 선택됩니다. 직접 변경할 수도 있습니다') %></span></label>
+  <div class="plpick" id="sppick" data-map='<%= JSON.stringify(spMap) %>' data-cur="<%= edit ? (edit.species || 'etc') : '' %>" data-src="<%= edit ? edit.species_src : '' %>">
+    <% spList.forEach(function (x) { %><button type="button" data-sp="<%= x.id %>"><%= spLabel(x) %></button><% }); %>
+    <button type="button" data-sp="etc"><%= t('ETC') %></button>
+  </div>
+  <% } %>
+
+  <label class="f"><%= t('내용') %><% if (!BD) { %> <span style="font-weight:400;color:var(--sub)">— <%= t('#을 입력하면 품종명이 표시됩니다') %></span><% } %></label>
+  <% if (BD) { %>
+  <%# v36.0 (사장님: 「게시판 글 들어갔을 때 글씨 크기, 볼드체 등을 수정할 수 있게」 → A안 쓰는 사람이 꾸미기) — 보이는 그대로 편집 · 서버에서 허용한 꾸밈만 남김 %>
+  <div class="rtool" id="rtool">
+    <button type="button" data-cmd="bold" class="rb" title="<%= t('굵게') %>"><b>B</b></button>
+    <span class="rdd"><button type="button" class="rb" data-open="rsize"><%= t('가 크기') %> ▾</button>
+      <span class="rpop" id="rsize"><button type="button" data-size="2" class="z1"><%= t('작게') %></button><button type="button" data-size="3" class="z2"><%= t('보통') %></button><button type="button" data-size="5" class="z3"><%= t('크게') %></button><button type="button" data-size="6" class="z4"><%= t('아주 크게') %></button></span></span>
+    <span class="rdd"><button type="button" class="rb" data-open="rcolor"><span class="cu"><%= t('가') %></span> <%= t('색') %> ▾</button>
+      <span class="rpop rcol" id="rcolor"><button type="button" data-color="" title="<%= t('기본') %>" style="background:#2B2A24"></button><button type="button" data-color="#d23b2f" style="background:#D23B2F"></button><button type="button" data-color="#d9822b" style="background:#D9822B"></button><button type="button" data-color="#2c6e49" style="background:#2C6E49"></button><button type="button" data-color="#2c5f88" style="background:#2C5F88"></button><button type="button" data-color="#7a4e9a" style="background:#7A4E9A"></button><button type="button" data-color="#8a8470" style="background:#8A8470"></button></span></span>
+    <button type="button" data-cmd="underline" class="rb" title="<%= t('밑줄') %>"><u>U</u></button>
+    <button type="button" data-cmd="strikeThrough" class="rb" title="<%= t('취소선') %>"><s>S</s></button>
+  </div>
+  <div class="in rich rbody" id="rbody" contenteditable="true" data-ph="<%= t('자유롭게 적어 주세요.') %>"><% if (edit) { %><%- edit.rich ? T.cleanRich(edit.rich).html : T.esc(edit.body || '').replace(/\r?\n/g, '<br>') %><% } %></div>
+  <textarea id="body" hidden><%= edit ? edit.body : '' %></textarea>
+  <% } else { %>
+  <div class="acwrap">
+    <textarea class="in" id="body" data-tags maxlength="2000" placeholder="<%= t('#미카엘의심장 3달 키운 모습이에요. 창이 많이 맑아졌어요.') %>"><%= edit ? edit.body : (preTag ? '#' + preTag + ' ' : '') %></textarea>
+  </div>
+  <% } %>
+  <% if (edit && !BD) { %>
+  <%# v34.9 (사장님: 「태그 수정도 할 수 있게」) — 지금 붙은 태그를 칩으로 · ✕ = 내용에서 그 #태그를 뺌 · ＋ = 내용 끝에 # 넣고 자동완성 %>
+  <div class="etags" id="etags" data-list='<%= JSON.stringify(edit.tagList || []) %>'>
+    <span class="lab"><%= t('태그') %></span><span id="etagchips"></span>
+    <button type="button" class="add" id="etagadd">＋ <%= t('태그 추가') %></button>
+  </div>
+  <p class="hint" style="margin-top:4px"><%= t('✕를 누르면 내용에서 빠집니다. 내용의 #품종명을 직접 고쳐도 됩니다. 선택한 식물의 이름도 태그로 붙습니다.') %></p>
+  <% } %>
+  <% if (!BD && popular.length) { %>
+  <div class="taghint"><% popular.forEach(function (x) { %><button type="button" data-addtag="<%= T.tagWord(x.label) %>">#<%= T.tagWord(x.label) %></button><% }); %></div>
+  <% } %>
+  <% if (!BD) { %><p class="hint" style="margin-top:8px"><%= t('띄어쓰기와 관계없이 같은 품종으로 묶입니다. (#미카엘의심장 = #미카엘의 심장)') %></p><% } %>
+
+  <div class="err" id="werr"></div>
+  <button class="btn gold" id="wsubmit" type="submit" style="margin:18px 0 10px"><%= edit ? t('저장') : t('등록') %></button>
+</form>
+<%- include('_foot', { tab: 'write' }) %>

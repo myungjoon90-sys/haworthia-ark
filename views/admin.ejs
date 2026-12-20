@@ -1,58 +1,249 @@
-<!DOCTYPE html>
-<html lang="ko">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>보증서 재발송 | ARK PROJECT</title>
-  <link rel="stylesheet" href="/fonts/fonts.css" />
-  <style>
-    :root { --gold:#D4AF37; --gold-soft:#E8D9A0; --paper:#FBF8F0; --line:rgba(212,175,55,0.22); }
-    * { box-sizing:border-box; margin:0; padding:0; }
-    body { font-family:'Malgun Gothic','맑은 고딕','Apple SD Gothic Neo',sans-serif; background:linear-gradient(160deg,#1A3620,#0E1F12); color:var(--paper); min-height:100vh; padding:26px 14px 60px; }
-    .wrap { max-width:760px; margin:0 auto; }
-    .panel { background:rgba(0,0,0,0.22); border:1px solid var(--line); border-radius:14px; padding:24px 22px; max-width:560px; }
-    label { display:block; font-size:14px; color:var(--gold-soft); margin:16px 0 7px; }
-    label:first-child { margin-top:0; }
-    input[type=text], input[type=tel] { width:100%; padding:13px 12px; border-radius:7px; font-size:15px; border:1px solid rgba(212,175,55,0.30); background:rgba(255,255,255,0.06); color:#fff; font-family:inherit; }
-    input:focus { outline:none; border-color:var(--gold); }
-    .hint { font-size:12px; color:var(--gold-soft); opacity:0.6; margin-top:5px; }
-    button.submit { width:100%; margin-top:22px; padding:15px; border:none; border-radius:9px; background:linear-gradient(180deg,#E6C75A,#D4AF37); color:#10220f; font-size:16px; font-weight:700; letter-spacing:1px; cursor:pointer; font-family:inherit; }
-    .alert { margin-bottom:16px; padding:14px 16px; border-radius:10px; font-size:14px; line-height:1.6; max-width:560px; }
-    .alert.error { background:rgba(180,50,50,0.18); border:1px solid rgba(220,100,100,0.5); color:#ffd9d9; }
-    .alert.ok { background:rgba(212,175,55,0.12); border:1px solid rgba(212,175,55,0.5); color:var(--gold-soft); }
-    .alert.ok a { color:var(--gold); word-break:break-all; }
-    .desc { font-size:13px; line-height:1.7; color:var(--gold-soft); opacity:0.85; margin-bottom:18px; }
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <%- include('partials/nav', { active: 'resend', grades: grades }) %>
+<%- include('_head') %>
+<div class="adm">
+  <div style="display:flex;align-items:center;padding-top:16px"><h1 style="font-size:20px">⚙ 클럽 운영</h1>
+    <form method="post" action="<%= B %><%= ADMIN_URL %>/logout" style="margin-left:auto"><button class="btn line s">운영자 나가기</button></form></div>
+  <div class="num" style="margin-top:12px">
+    <div><b><%= stats.users %></b><small>회원</small></div>
+    <div><b><%= stats.posts %></b><small>글</small></div>
+    <div><b><%= stats.week %></b><small>이번 주 글</small></div>
+    <div><b><%= stats.certs %></b><small>🛡 보증서 연결 식물</small></div>
+    <div><b><%= stats.ark %></b><small>방주 가입 회원</small></div>
+  </div>
+  <p class="hint" style="margin-top:8px">방주 시트 품종명: <%= arkReady ? '등재 ' + arkOfficial + '종 · 전체 ' + arkNames + '개 읽음' : '아직 못 읽음' %>
+    <button class="btn line s" style="margin-left:6px;padding:4px 9px" data-act="/api/admin/ark-refresh" data-go="reload">다시 읽기</button></p>
+  <% if (disk) { var dg = function (n) { return (n / 1e9).toFixed(1) + 'GB'; }, dc = disk.pct >= 90 ? '#C0392B' : disk.pct >= 70 ? '#D08A1E' : 'var(--green2)'; %>
+  <div class="diskbox">
+    <div class="row"><span>💾 저장 공간 (사진·데이터)</span><b style="color:<%= dc %>"><%= disk.pct %>%</b></div>
+    <div class="bar"><i style="width:<%= Math.max(1, disk.pct) %>%;background:<%= dc %>"></i></div>
+    <small><%= dg(disk.used) %> 사용 / <%= dg(disk.total) %> · 70%와 90%를 넘으면 사장님께 문자로 알려 드립니다.</small>
+  </div>
+  <% } %>
+  <% if (bk) { var kst = function (t) { var d = new Date(t + 9 * 3600e3); return (d.getUTCMonth() + 1) + '-' + d.getUTCDate() + ' ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); }; %>
+  <div class="diskbox">
+    <div class="row"><span>☁ 백업 창고</span><b style="color:<%= !bk.on ? '#C0392B' : (bk.last && bk.last.fail) ? '#D08A1E' : 'var(--green2)' %>"><%= !bk.on ? '꺼짐' : bk.lastOk ? '켜짐' : '켜짐 · 첫 복사 전' %></b></div>
+    <small><% if (!bk.on) { %>버킷이 연결되지 않아 볼륨 밖 백업이 없습니다. (Railway 변수 BACKUP_BUCKET 등)<% } else { %>파일 <%= bk.files.toLocaleString() %>개 보관<% if (bk.lastOk) { %> · 마지막 성공 <%= kst(bk.lastOk) %><% } %><% if (bk.last && bk.last.fail) { %> · 실패 <%= bk.last.fail %>개: <%= bk.last.err %><% } %> · 6시간마다 바뀐 파일만 복사<% } %></small>
+  </div>
+  <% } %>
 
-    <% if (error) { %>
-    <div class="alert error">⚠️ <%= error %></div>
-    <% } %>
-    <% if (result) { %>
-    <div class="alert ok">
-      ✅ <b><%= result.variety %></b> (<%= result.id %>) 보증서를 <b><%= result.phone %></b> 번호로 <b><%= result.channel %></b> 발송했습니다. 상태는 <b>정품 인증</b>으로 기록되었습니다.<br/>
-      보증서 링크: <a href="<%= result.url %>" target="_blank"><%= result.url %></a>
-    </div>
-    <% } %>
+  <% var E = evAdm, EC = evAdm.cfg; %>
+  <h2>🏆 활동왕 이벤트 <small style="font-weight:400;color:<%= EC.on ? 'var(--green2)' : 'var(--sub)' %>"><%= EC.on ? (E.phase === 'soon' ? '켜짐 · 시작 전' : E.phase === 'live' ? '켜짐 · 진행 중' : '켜짐 · 마감') : '꺼짐' %></small></h2>
+  <p class="hint" style="margin-bottom:8px">
+    <% if (EC.on) { %><button class="btn line s" data-act="/api/admin/event" data-body='{"action":"off"}' data-confirm="이벤트를 종료하시겠습니까? (피드 띠와 이벤트 화면이 회원에게 표시되지 않습니다)" data-go="reload">종료</button>
+    <% } else { %><button class="btn s" data-act="/api/admin/event" data-body='{"action":"on"}' data-confirm="이벤트를 시작하시겠습니까? 시작일이 비어 있으면 오늘 0시부터 점수를 집계합니다." data-go="reload">시작 (공지)</button><% } %>
+    <a class="btn line s" href="<%= B %>/event" style="margin-left:4px">이벤트 화면 보기</a>
+    <% if (E.phase === 'done') { %><button class="btn line s" style="margin-left:4px" data-act="/api/admin/event" data-body='{"action":"recalc"}' data-confirm="마감 결과를 다시 계산하시겠습니까? (제외·숨김 처리 반영)" data-go="reload">결과 다시 계산</button><% } %>
+    <br>기간 <b><%= E.startYmd || '켜는 날' %> ~ <%= E.endYmd %></b> · 1등 <b><%= E.top %></b>점<% if (EC.minTop && EC.voidN) { %> (<%= EC.minTop %>점 미만이면 앞 상품 <%= EC.voidN %>개 없음 → <b><%= E.voided ? '지금대로면 한 칸씩 내려 받음' : '기준 넘음' %></b>)<% } %></p>
+  <% if (E.rows.length) { %>
+  <table><tr><th>순위</th><th>닉네임</th><th>점수</th><th>글·댓글</th><th>상품</th><th>연락처</th><th></th></tr>
+  <% E.rows.forEach(function (r, i) { %>
+    <tr><td><%= r.rank %></td><td><a href="<%= B %>/u/<%= encodeURIComponent(r.nick) %>"><%= r.nick %></a></td><td><b><%= r.pts %></b></td><td><%= r.posts %> · <%= r.cmts %></td><td><%= E.prizes[i] || '' %></td>
+      <td><a href="tel:<%= r.phone %>"><%= r.phone %></a></td>
+      <td><button class="btn red s" data-act="/api/admin/event" data-body='<%= JSON.stringify({ action: "exclude", user_id: r.userId }) %>' data-confirm="<%= r.nick %> 님을 이벤트에서 제외하시겠습니까? (도배·다중 계정 등)" data-go="reload">제외</button></td></tr>
+  <% }); %></table>
+  <% } else { %><p class="hint">점수가 있는 회원이 없습니다.</p><% } %>
+  <% if (E.ex.length) { %><p class="hint">제외된 회원: <% E.ex.forEach(function (u) { %><%= u.nick %> <button class="btn line s" style="padding:2px 7px" data-act="/api/admin/event" data-body='<%= JSON.stringify({ action: "include", user_id: u.id }) %>' data-go="reload">다시 포함</button> <% }); %></p><% } %>
+  <details style="margin:8px 0 14px"><summary style="cursor:pointer;font-weight:700">설정 고치기</summary>
+  <form id="evform" data-api="/api/admin/event" data-extra='{"action":"save"}' class="evf">
+    <label>이벤트 이름 <input name="title" value="<%= EC.title %>" maxlength="40"></label>
+    <label>시작일 <input name="start" value="<%= E.startYmd %>" placeholder="비우면 켜는 날 0시"></label>
+    <label>마감일 (그날 밤 12시까지) <input name="end" value="<%= E.endYmd %>" placeholder="2026-12-31"></label>
+    <label>발표 <input name="announce" value="<%= EC.announce %>" placeholder="1월 2일"></label>
+    <label>상품 — 한 줄에 하나, 1등부터 <textarea name="prizes" rows="10"><%= EC.prizes.join('\n') %></textarea></label>
+    <label>1등 점수가 <input name="minTop" type="number" value="<%= EC.minTop %>" style="width:80px">점 미만이면 앞의 상품 <input name="voidN" type="number" value="<%= EC.voidN %>" style="width:56px">개는 없음 (0 = 이 규칙 안 씀)</label>
+    <label>사진 글 <input name="postPt" type="number" value="<%= EC.postPt %>" style="width:56px">점 · 하루 <input name="postDay" type="number" value="<%= EC.postDay %>" style="width:56px">개까지</label>
+    <label>댓글 <input name="cmtPt" type="number" value="<%= EC.cmtPt %>" style="width:56px">점 · 하루 <input name="cmtDay" type="number" value="<%= EC.cmtDay %>" style="width:56px">개까지 · <input name="cmtMin" type="number" value="<%= EC.cmtMin %>" style="width:56px">글자 이상</label>
+    <button class="btn s" type="submit">저장</button>
+  </form></details>
 
-    <div class="panel">
-      <div class="desc">이미 등록된 개체의 보증서를 다시 발송합니다. (소유자가 바뀐 경우 이름을 입력하면 시트에도 반영됩니다)</div>
-      <form method="post" action="/admin/send">
-        <label>제품(고유)번호</label>
-        <input type="text" name="id" value="<%= form.id || '' %>" placeholder="예: JY-MUX-JY001-26-G0293" />
+  <% var PV = privacyAdm; %>
+  <h2>🔏 개인정보처리방침 <small style="font-weight:400"><a href="<%= B %>/privacy" style="text-decoration:underline">보기</a><% if (!PV.officer || !PV.email) { %> · <span style="color:#C0392B">책임자 이름·이메일을 입력해 주세요 (구글 플레이 등록 전 필수)</span><% } %></small></h2>
+  <form data-api="/api/admin/privacy" class="evf" style="margin-bottom:16px">
+    <label>상호 <input name="company" value="<%= PV.company %>"></label>
+    <label>개인정보 보호책임자 이름 <input name="officer" value="<%= PV.officer %>" placeholder="예: 대표 홍길동"></label>
+    <label>연락 이메일 <input name="email" value="<%= PV.email %>" placeholder="예: help@haworthia.co.kr"></label>
+    <label>전화 (선택) <input name="tel" value="<%= PV.tel %>"></label>
+    <label>시행일 <input name="since" value="<%= PV.since %>" placeholder="2026-11-17"></label>
+    <button class="btn s" type="submit">저장</button>
+  </form>
 
-        <label>구매자 이름 (선택)</label>
-        <input type="text" name="name" value="<%= form.name || '' %>" placeholder="입력 시 시트의 소유자에 기록됩니다" />
-
-        <label>고객 휴대폰 번호 (해외 손님은 이메일)</label>
-        <input type="text" name="phone" value="<%= form.phone || '' %>" placeholder="예: 01012345678 · name@qq.com" />
-
-        <button class="submit" type="submit">보증서 재발송</button>
-      </form>
+  <h2>🛡 보증서 연결 확인 <small style="font-weight:400;color:var(--sub)"><%= pending.length %>건</small></h2>
+  <% if (!pending.length) { %><p class="hint">확인할 것이 없습니다.</p><% } %>
+  <% pending.forEach(function (p) { %>
+  <div class="pc">
+    <% if (p.cover) { %><img src="<%= B %>/media/<%= p.cover %>" alt=""><% } else { %><div class="noimg"></div><% } %>
+    <div class="tx"><b><%= p.name %></b> · <a href="<%= B %>/u/<%= encodeURIComponent(p.nick) %>"><%= p.nick %></a> <small>(<%= T.maskPhone(p.phone) %>)</small><br>
+      넘버 <b><%= p.cert_no %></b> · <%= String(p.info.품종명 || '').split('\n')[0] %> <small style="color:var(--sub)"><%= p.info.출처 || '' %><%= p.info.상태 ? ' · ' + p.info.상태 : '' %></small><br>
+      <a href="<%= B %>/plant/<%= p.id %>" style="text-decoration:underline">식물 기록 보기</a> · <a href="<%= ARK_URL %>/certificate/<%= encodeURIComponent(p.cert_no) %>" target="_blank" style="text-decoration:underline">보증서</a></div>
+    <div class="bt">
+      <button class="btn s" data-act="/api/admin/cert" data-body='<%= JSON.stringify({ plant_id: p.id, action: "approve" }) %>' data-go="reload">승인</button>
+      <button class="btn red s" data-act="/api/admin/cert" data-body='<%= JSON.stringify({ plant_id: p.id, action: "reject" }) %>' data-prompt="거절 까닭 (회원에게 보입니다)" data-prompt-value="실물·사진 확인이 필요합니다. 운영자에게 연락 주세요." data-prompt-key="note" data-go="reload">거절</button>
     </div>
   </div>
-</body>
-</html>
+  <% }); %>
+
+  <h2>🚩 신고 <small style="font-weight:400;color:var(--sub)"><%= reports.length %>건</small></h2>
+  <% if (!reports.length) { %><p class="hint">새 신고가 없습니다.</p><% } else { %>
+  <table><tr><th>대상</th><th>까닭</th><th>신고한 사람</th><th></th></tr>
+  <% reports.forEach(function (rp) { %>
+    <tr><td><% if (rp.post_id) { %><a href="<%= B %>/p/<%= rp.post_id %>" style="text-decoration:underline">글 #<%= rp.post_id %></a><% } else if (rp.comment_id) { %><% if (rp.c_post) { %><a href="<%= B %>/p/<%= rp.c_post %>#c<%= rp.comment_id %>" style="text-decoration:underline">댓글 #<%= rp.comment_id %></a> · <b><%= rp.c_nick || '(탈퇴)' %></b><br><small style="color:var(--sub)">“<%= String(rp.c_body || '').replace(/\s+/g, ' ').slice(0, 80) %>”<%= rp.c_deleted ? ' (삭제됨)' : rp.c_hidden ? ' (숨김)' : '' %></small><% if (!rp.c_deleted) { %><br><button class="btn line s" style="margin-top:4px" data-act="/api/admin/comment-hide" data-body='{"comment_id":<%= rp.comment_id %>,"hidden":<%= rp.c_hidden ? 0 : 1 %>}' data-go="reload"><%= rp.c_hidden ? '숨김 풀기' : '이 댓글 숨기기' %></button><% } %><% } else { %>댓글 #<%= rp.comment_id %> (없음)<% } %><% } else { %><a href="<%= B %>/u/<%= encodeURIComponent(rp.target_nick || '') %>" style="text-decoration:underline">회원 <%= rp.target_nick || '(탈퇴)' %></a><% } %></td><td><%= rp.reason %></td><td><%= rp.nick %><br><small><%= T.timeAgo(rp.created_at) %></small></td>
+    <td><button class="btn line s" data-act="/api/admin/report-done" data-body='{"id":<%= rp.id %>}' data-go="reload">처리함</button></td></tr>
+  <% }); %></table>
+  <% } %>
+
+  <%# v37.14 (2026-12-20 사장님 C + D) 흐린 사진 — 점수 보류 글 확인 · 기존 사진 검사 %>
+  <% var BA = blurAdm; %>
+  <h2 id="blur">📷 흐린 사진 · 이벤트 점수 보류 <small style="font-weight:400;color:var(--sub)"><%= BA.list.length %>건</small></h2>
+  <p class="hint">선명도 <b><%= BA.cfg.block %></b> 미만은 올리기를 막고, <b><%= BA.cfg.hold %></b> 미만이거나 짧은 쪽 <b><%= BA.cfg.small %>px</b> 미만이면 올라가되 이벤트 점수가 보류됩니다. <b>인정</b>을 누르면 점수에 들어가고, 숨김·삭제하면 1분 안에 점수에서 빠집니다. 보통 사진은 20~40 정도입니다.</p>
+  <div class="blurscan">
+    <span id="blurleft">검사 안 한 기존 사진 <b><%= BA.todo %></b>장</span>
+    <% if (BA.todo) { %><button class="btn line s" id="blurscan" type="button">🔍 기존 사진 검사</button><% } %>
+    <span id="blurmsg" class="hint" style="margin:0"></span>
+  </div>
+  <% if (!BA.list.length) { %><p class="hint">점수 보류 중인 글이 없습니다.<% if (BA.okN) { %> (인정한 글 <%= BA.okN %>개)<% } %></p><% } %>
+  <div class="blurlist">
+  <% BA.list.forEach(function (bp) { %>
+    <div class="br">
+      <a class="bph" href="<%= B %>/p/<%= bp.id %>"><% bp.photos.slice(0, 4).forEach(function (ph) { %><span><img src="<%= B %>/media/<%= ph.thumb %>" alt="" loading="lazy"><i class="<%= ph.bad ? 'bad' : '' %>"><%= ph.sharp == null ? '?' : ph.sharp < 0 ? '×' : ph.sharp %><% if (ph.w && ph.h && Math.min(ph.w, ph.h) < BA.cfg.small) { %> · <%= Math.min(ph.w, ph.h) %>px<% } %></i></span><% }); %></a>
+      <div class="bi"><b><%= bp.nick %></b> <small>#<%= bp.id %> · <%= new Date(bp.created_at + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ') %></small>
+        <div class="bb">
+          <button class="btn gold s" data-act="/api/admin/blur" data-body='{"post_id":<%= bp.id %>,"act":"ok"}' data-go="reload">인정</button>
+          <button class="btn line s" data-act="/api/admin/blur" data-body='{"post_id":<%= bp.id %>,"act":"hide"}' data-go="reload">숨김</button>
+          <button class="btn line s" data-act="/api/admin/blur" data-body='{"post_id":<%= bp.id %>,"act":"del"}' data-confirm="이 글을 삭제할까요? 글에 달린 댓글 점수도 함께 빠집니다." data-go="reload">삭제</button>
+        </div>
+      </div>
+    </div>
+  <% }); %>
+  </div>
+
+  <h2>🛒 판매 연결 (품종 페이지 아래 「지양하월시아에서 판매 중」)</h2>
+  <% if (!shopInfo.enabled) { %>
+  <p class="hint">꺼져 있습니다. Railway 변수 <b>CLUB_IMWEB_KEY</b> · <b>CLUB_IMWEB_SECRET</b> (아임웹 API 키, 팔림과 같은 값) 을 넣으면 켜집니다. 상품 주소는 <%= shopInfo.url %>/shop_view?idx=상품번호</p>
+  <% } else { %>
+  <p class="hint" style="margin-bottom:8px">아임웹 판매중 상품 <b><%= shopInfo.n %></b>개 · 마지막 확인 <%= shopInfo.at ? T.ymd(shopInfo.at) + ' ' + new Date(shopInfo.at + 9 * 3600000).toISOString().slice(11, 16) : '아직' %> (30분마다 자동)
+    <% if (!shopInfo.complete) { %> · <span style="color:var(--red)">목록을 끝까지 못 읽음</span><% } %>
+    <% if (shopInfo.error) { %><br><span style="color:var(--red)">⚠ <%= shopInfo.error %></span><% } %>
+    <button class="btn line s" style="margin-left:6px" data-act="/api/admin/shop" data-body='{"action":"refresh"}' data-go="reload">지금 다시 읽기</button></p>
+  <% if (shopRows.length) { %>
+  <table><tr><th>품종</th><th>판매중</th><th></th></tr>
+  <% shopRows.forEach(function (x) { %>
+    <tr><td><a href="<%= B %>/t/<%= encodeURIComponent(x.key) %>">#<%= T.tagWord(x.label) %></a></td><td><%= x.n %></td>
+    <td><button class="btn <%= x.off ? 'line' : 'red' %> s" data-act="/api/admin/shop" data-body='<%= JSON.stringify({ action: "toggle", tag: x.key }) %>' data-go="reload"><%= x.off ? '다시 보이기' : '이 품종은 숨기기' %></button></td></tr>
+  <% }); %>
+  </table>
+  <p class="hint">엉뚱한 상품이 잡히는 품종(이름이 너무 짧거나 겹치는 것)은 「숨기기」로 끄세요.</p>
+  <% } else { %><p class="hint">판매 중인 상품과 이름이 겹치는 품종 태그가 없습니다.</p><% } %>
+  <% } %>
+  <p class="hint" style="margin:6px 0 14px">📲 폰 알림 켠 회원: <b><%= pushN %></b>명</p>
+
+  <h2>🌿 종 (맨 위 칩)</h2>
+  <p class="hint" style="margin-bottom:8px">클럽 첫 화면 맨 위 칩 순서입니다. ETC 는 맨 끝에 항상 있고, 종이 정해지지 않은 글이 들어갑니다.</p>
+  <table><tr><th>종</th><th>글</th><th></th></tr>
+  <% spList.forEach(function (x, i) { %>
+    <% var fx = [x.name_en, x.name_zhs, x.name_zht].map(function (v) { return v || ''; }); %>
+    <tr><td><b><%= x.name %></b><br><small style="color:var(--sub)"><%= fx.some(Boolean) ? fx.join(' · ') : '외국어 이름 없음 (한국어로 보임)' %></small></td><td><%= x.n %></td>
+    <td style="white-space:nowrap">
+      <button class="btn line s" data-act="/api/admin/species" data-body='<%= JSON.stringify({ action: "move", id: x.id, dir: -1 }) %>' data-go="reload" <%= i === 0 ? 'disabled' : '' %>>▲</button>
+      <button class="btn line s" data-act="/api/admin/species" data-body='<%= JSON.stringify({ action: "move", id: x.id, dir: 1 }) %>' data-go="reload" <%= i === spList.length - 1 ? 'disabled' : '' %>>▼</button>
+      <button class="btn line s" data-act="/api/admin/species" data-body='<%= JSON.stringify({ action: "rename", id: x.id }) %>' data-prompt="새 이름" data-prompt-value="<%= x.name %>" data-prompt-key="name" data-go="reload">이름</button>
+      <button class="btn line s" data-act="/api/admin/species" data-body='<%= JSON.stringify({ action: "i18n", id: x.id }) %>' data-prompt="외국어 이름 — English / 简体 / 繁體 (/ 로 나눠 적기)" data-prompt-value="<%= fx.join(' / ') %>" data-prompt-key="value" data-go="reload">🌐 외국어</button>
+      <button class="btn red s" data-act="/api/admin/species" data-body='<%= JSON.stringify({ action: "delete", id: x.id }) %>' data-confirm="「<%= x.name %>」을 삭제하시겠습니까? 이 종의 게시물은 ETC로 이동합니다." data-go="reload">지우기</button>
+    </td></tr>
+  <% }); %>
+    <tr><td><b>ETC</b> <small style="color:var(--sub)">(고정)</small></td><td><%= etcN %></td><td>
+      <button class="btn s" data-act="/api/admin/species" data-body='{"action":"add"}' data-prompt="새 종 이름 (예: 픽타)" data-prompt-key="name" data-go="reload">＋ 종 추가</button></td></tr>
+  </table>
+
+  <h2>#️⃣ 태그 정리</h2>
+  <% if (typos.length) { %>
+  <p class="hint" style="margin-bottom:8px">한 글자만 다른 태그입니다. 오타면 [합치기]를 누르세요. 합친 뒤 옛 태그로 쓴 글도 새 태그로 모이고, 앞으로 옛 태그로 써도 자동으로 옮겨집니다.</p>
+  <% typos.forEach(function (x) { %>
+  <div class="pc" style="padding:9px 12px"><div class="tx">#<%= T.tagWord(x.from.label) %> <small>(<%= x.from.n %>)</small> → <b>#<%= T.tagWord(x.to.label) %></b> <small>(<%= x.to.n %>)</small></div>
+    <button class="btn s" data-act="/api/admin/merge" data-body='<%= JSON.stringify({ from: x.from.key, to: x.to.key }) %>' data-confirm="#<%= T.tagWord(x.from.label) %> 을(를) #<%= T.tagWord(x.to.label) %>(으)로 합치시겠습니까?" data-go="reload">합치기</button></div>
+  <% }); %>
+  <% } %>
+  <div class="box">
+    <h3>직접 합치기</h3>
+    <form id="mergeform" class="row2"><input class="in" name="from" placeholder="#잘못된태그"><span style="align-self:center">→</span><input class="in" name="to" placeholder="#맞는태그"><button class="btn s" type="submit">합치기</button></form>
+  </div>
+  <p class="hint" style="margin:10px 0 6px">「종」 칸에서 품종마다 종을 한 번 골라 두면, 그 품종으로 올린 글이 맨 위 칩에서 그 종으로 모입니다. (글쓴이가 직접 고른 글은 그대로)</p>
+  <table><tr><th>태그</th><th>글</th><th>종</th><th>대표</th><th></th></tr>
+  <% tagRows.slice(0, 200).forEach(function (t) { %>
+    <tr><td><a href="<%= B %>/t/<%= encodeURIComponent(t.key) %>" style="font-weight:700">#<%= T.tagWord(t.label) %></a><br><small style="color:var(--sub)"><%= t.label %></small></td><td><%= t.n %></td>
+    <td><select class="in" style="width:auto;padding:5px 8px;font-size:12.5px" onchange="clubApi('/api/admin/tag-species',{tag:'<%= t.key %>',species:this.value}).then(function(r){clubToast(r.ok?('종 → '+r.name+' · 글 '+r.updated+'개 바뀜'):r.error);})">
+      <option value="" <%= !t.species ? 'selected' : '' %>>ETC</option>
+      <% spList.forEach(function (x) { %><option value="<%= x.id %>" <%= t.species === x.id ? 'selected' : '' %>><%= x.name %></option><% }); %>
+    </select></td>
+    <td><%= t.pinned_post ? '📌 글 #' + t.pinned_post : '자동' %></td>
+    <td><button class="btn line s" data-act="/api/admin/label" data-body='<%= JSON.stringify({ tag: t.key }) %>' data-prompt="표시 이름 (띄어쓰기·대소문자만 변경할 수 있습니다)" data-prompt-value="<%= t.label %>" data-prompt-key="label" data-go="reload">이름</button>
+      <% if (t.pinned_post) { %><button class="btn line s" data-act="/api/admin/pin" data-body='<%= JSON.stringify({ tag: t.key, post_id: null }) %>' data-go="reload">📌 풀기</button><% } %></td></tr>
+  <% }); %></table>
+  <p class="hint" style="margin-top:6px">📌 대표 지정은 글 화면 아래 「태그 대표 사진 지정」에서 합니다.</p>
+
+  <h2>🙈 숨긴 글 <small style="font-weight:400;color:var(--sub)"><%= hidden.length %></small></h2>
+  <% if (!hidden.length) { %><p class="hint">없습니다.</p><% } %>
+  <div class="grid"><%- include('_gridcells', { list: hidden }) %></div>
+
+  <h2>👥 회원 <small style="font-weight:400;color:var(--sub)">최근 200명</small></h2>
+  <%# v34.8 (2026-12-07 사장님: 「내 아이디가 하오루시아로 되어 있는데 지양하월시아로 바꿔줘」) — 회원은 「지양」으로 시작하는 닉네임을 못 쓰므로 운영자만 바꿈 %>
+  <form data-api="/api/admin/nick" class="evf" style="margin:4px 0 14px">
+    <label>✏ 닉네임 바꾸기 (운영자) — 지금 닉네임 또는 휴대폰 번호 <input name="from" placeholder="예: 하하오루시아 / 010-1234-5678" autocomplete="off"></label>
+    <label>바꿀 닉네임 <input name="to" placeholder="예: 지양하월시아" autocomplete="off"></label>
+    <p class="hint" style="margin:2px 0 6px">운영자만 바꿀 수 있는 이름(지양·운영자 등)도 됩니다 · 3개월 제한 없음 · 예전 닉네임 주소는 새 닉네임으로 이어집니다</p>
+    <button class="btn s" type="submit">바꾸기</button>
+  </form>
+  <%# v36.0 (2026-12-08 사장님: 「브리더 등급은 방주에 식물을 한 번이라도 출품한 사람만」 → 방주 갤러리 작출자) %>
+  <form data-api="/api/admin/staff" class="evf" style="margin:4px 0 14px">
+    <label>🌱 브리더 연결 · 운영 계정 — 닉네임 또는 휴대폰 번호 <input name="who" placeholder="예: JiyangHaworthia / 010-1234-5678" autocomplete="off"></label>
+    <label>할 일 <select name="act">
+      <option value="link">🌱 작출자와 연결 (브리더 붙이기)</option>
+      <option value="unlink">작출자 연결 끊기 (브리더 떼기)</option>
+      <option value="op">운영 계정으로 (활동 등급 숨김 · 활동왕 순위 제외)</option>
+      <option value="unop">운영 계정 해제</option></select></label>
+    <label>작출자 (방주 갤러리) <select name="maker"><% if (!makerList.length) { %><option value="">방주 갤러리를 아직 못 읽었습니다 — 잠시 뒤 새로고침</option><% } %><% makerList.forEach(function (m) { %><option value="<%= m.name %>"><%= m.name %> (품종 <%= m.n %>개)</option><% }); %></select></label>
+    <p class="hint" style="margin:2px 0 6px">방주 회원은 방주 닉네임·성함이 작출자 이름과 같으면 <b>자동으로</b> 붙습니다 · 이름이 다를 때만 여기서 직접 연결하세요 (예: JiyangHaworthia ↔ 지양하월시아)<br>
+    <% if (staffList.length) { %>지금: <% staffList.forEach(function (x, i) { %><%= i ? ' · ' : '' %><b><%= x.nick %></b><%= x.br ? ' 🌱' + x.br.maker + (x.maker_name ? '(직접)' : '(자동)') : ((x.maker_name || x.maker_auto) ? ' (작출자 「' + (x.maker_name || x.maker_auto) + '」 갤러리에 없음)' : '') %><%= x.staff ? ' [운영]' : '' %><% }); %><% } else { %>지금 연결된 계정: 없음<% } %></p>
+    <button class="btn s" type="submit">적용</button>
+  </form>
+  <table><tr><th>닉네임</th><th>번호</th><th>글</th><th>가입</th><th></th></tr>
+  <% users.forEach(function (x) { %>
+    <tr style="<%= x.blocked ? 'opacity:.5' : '' %>"><td><a href="<%= B %>/u/<%= encodeURIComponent(x.nick) %>" style="font-weight:700"><%= x.nick %></a> <% if (x.maker_name || x.maker_auto) { %>🌱<% } %><% if (x.staff) { %><small>[운영]</small><% } %><% if (x.ark_no) { %><span class="arkb">ARK</span><% } %></td><td><small><%= T.maskPhone(x.phone) %></small></td><td><%= x.n %></td><td><small><%= T.ymd(x.created_at) %></small></td>
+    <td><button class="btn <%= x.blocked ? 'line' : 'red' %> s" data-act="/api/admin/block" data-body='<%= JSON.stringify({ user_id: x.id, blocked: x.blocked ? 0 : 1 }) %>' data-confirm="<%= x.blocked ? '이용 제한을 해제하시겠습니까?' : '이 회원의 게시물·댓글 작성을 제한하시겠습니까?' %>" data-go="reload"><%= x.blocked ? '제한 풀기' : '이용 제한' %></button></td></tr>
+  <% }); %></table>
+</div>
+<script>
+// v37.14 기존 사진 검사 — 24장씩 받아 이 브라우저에서 선명도를 재고 서버에 기록 (닫으면 멈춤, 다시 누르면 이어서)
+(function () {
+  var b = document.getElementById('blurscan'); if (!b) return;
+  var msg = document.getElementById('blurmsg'), left = document.getElementById('blurleft');
+  var done = 0, held = 0, busy = false;
+  function load(u) { return new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = u; }); }
+  function round() {
+    return fetch('<%= B %>/api/admin/blur/todo', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || '실패');
+      if (!r.items.length) return false;
+      left.innerHTML = '검사 안 한 기존 사진 <b>' + r.left + '</b>장';
+      var out = [];
+      return r.items.reduce(function (p, it) {
+        return p.then(function () { return load(it.url).then(function (im) {
+          out.push({ id: it.id, s: im ? window.clubSharp(im) : -1, w: im ? im.naturalWidth : 0, h: im ? im.naturalHeight : 0 });
+          done++; msg.textContent = done + '장 검사 · 보류 ' + held + '건';
+        }); });
+      }, Promise.resolve()).then(function () { return clubApi('/api/admin/blur/score', { items: out }); }).then(function (r2) {
+        if (!r2.ok) throw new Error(r2.error || '실패'); held += r2.held; msg.textContent = done + '장 검사 · 보류 ' + held + '건'; return true;
+      });
+    });
+  }
+  b.addEventListener('click', function () {
+    if (busy) return; busy = true; b.disabled = true; b.textContent = '검사하는 중… (이 화면을 닫지 마세요)';
+    (function loop() { round().then(function (more) { if (more) return loop(); b.textContent = '검사 끝'; msg.textContent = done + '장 검사 · 보류 ' + held + '건 — 새로고침하면 목록에 보입니다.'; setTimeout(function () { location.reload(); }, 1500); })
+      .catch(function (e) { busy = false; b.disabled = false; b.textContent = '🔍 이어서 검사'; msg.textContent = '멈춤: ' + e.message; }); })();
+  });
+})();
+document.getElementById('mergeform').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var f = e.target, a = f.from.value.replace(/^#/, ''), b = f.to.value.replace(/^#/, '');
+  if (!a || !b || !confirm('#' + a + ' → #' + b + '(으)로 합치시겠습니까?')) return;
+  clubApi('/api/admin/merge', { from: a, to: b }).then(function (r) { if (!r.ok) return clubToast(r.error); clubToast(r.moved + '개 글을 옮겼습니다.'); setTimeout(function () { location.reload(); }, 700); });
+});
+</script>
+<%- include('_foot', { tab: '' }) %>
