@@ -870,3 +870,32 @@ html.evpop-on{overflow:hidden}
 .rchip{display:inline-flex;align-items:center;gap:2px;padding:0 4px 0 0}
 .rchip a{padding:7px 4px 7px 13px}
 .rchip button{border:0;background:none;color:#9aa096;font-size:12px;width:24px;height:24px;cursor:pointer}
+
+/* v37.13 사진 보며 댓글 보기 (사장님 12-18 「B + D」) */
+.cshd{display:flex;align-items:center;gap:8px;padding:14px 14px 4px;position:relative}
+.cshd b{flex:1;font-weight:800}
+.cshd .csgo{border:1px solid var(--line);background:#fff;color:#2E4A2F;font-size:12.5px;font-weight:700;border-radius:999px;padding:6px 11px;font-family:inherit;white-space:nowrap;cursor:pointer}
+.cshd .csx,.cshd .cshandle{display:none}
+/* B — 폰·태블릿 세로: 댓글 칸이 아래에서 올라오는 창이 되고, 사진은 위에 그대로 */
+@media (max-width:959px){
+  html.cs-on{overflow:hidden;overscroll-behavior:none}
+  html.cs-on #cmts{position:fixed;left:0;right:0;bottom:var(--cs-kb,0px);z-index:60;height:var(--cs-h,55vh);max-width:640px;margin:0 auto;border-radius:18px 18px 0 0;display:flex;flex-direction:column;background:#fff;box-shadow:0 -8px 28px rgba(0,0,0,.22);transition:height .18s ease}
+  html.cs-on #cmts.drag{transition:none}
+  html.cs-on .cshd{flex:none;padding:20px 12px 9px 16px;border-bottom:1px solid var(--line);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+  html.cs-on .cshd .cshandle{display:block;position:absolute;top:7px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:#D5CFBE}
+  html.cs-on .cshd .csgo{display:none}
+  html.cs-on .cshd .csx{display:flex;align-items:center;justify-content:center;border:0;background:#F1EEE4;width:32px;height:32px;border-radius:50%;font-size:15px;color:#6b6656;cursor:pointer}
+  html.cs-on #cmts .cmts{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  html.cs-on #cmts .rbar,html.cs-on #cmts .cform{flex:none}
+  html.cs-on #cmts .cform{padding-bottom:calc(10px + var(--safe-b,0px))}
+}
+/* D — 넓은 화면(PC·태블릿 가로): 왼쪽 사진(따라 내려옴) · 오른쪽 댓글 */
+@media (min-width:960px){
+  .cshd .csgo{display:none}
+  main.wrap:has(.pv.hasph){max-width:1180px}
+  body:has(.pv.hasph) .top .wrap{max-width:1180px}
+  .pv.hasph{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
+  .pv.hasph>.pvl{position:sticky;top:68px;max-height:calc(100vh - 160px);overflow-y:auto;scrollbar-width:thin}  /* 아래 메뉴줄(78px)에 안 가리게 */
+  .pv.hasph>.pvl .ph .strip img{max-height:calc(100vh - 200px)}
+  .pv.hasph>.pvr{padding-bottom:160px}  /* 댓글 끝(입력칸)까지 내려도 왼쪽 사진이 밀려 올라가지 않게 */
+}

@@ -242,7 +242,7 @@
   function setReply(id, nick) {
     replyTo = id || 0; var rb = $('#rbar'); if (!rb) return;
     rb.hidden = !replyTo; $('#rbarnick').textContent = nick || '';
-    if (replyTo) { cta.focus(); cf.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    if (replyTo) { if (document.documentElement.classList.contains('cs-on')) cta.focus({ preventScroll: true }); else { cta.focus(); cf.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-reply]'); if (!b) return;
@@ -278,7 +278,7 @@
       api('/api/comments/' + b.getAttribute('data-cedit') + '/edit', { body: v }).then(function (r) {
         sb.disabled = false;
         if (!r.ok) return toast(r.error || L('실패했습니다.'));
-        location.hash = '#c' + r.id; location.reload();
+        hashReload('#c' + r.id);
       });
     }
     ta.addEventListener('input', fit);
@@ -300,9 +300,92 @@
     api('/api/posts/' + cf.getAttribute('data-post') + '/comments', body).then(function (r) {
       btn.disabled = false;
       if (!r.ok) return toast(r.error);
-      location.hash = r.id ? '#c' + r.id : ''; location.reload();
+      hashReload(r.id ? '#c' + r.id : '');
     });
   });
+  // v37.13 새로고침 전에 #c123 을 붙이되 주소 기록은 늘리지 않음 (전에는 location.hash → 뒤로 가기를 한 번 더 눌러야 했음)
+  function hashReload(h) {
+    try { history.replaceState(history.state, '', location.pathname + location.search + (h || '')); } catch (e) { location.hash = h || ''; }
+    location.reload();
+  }
+
+  // ---- v37.13 (사장님 12-18 「B + D」) 폰: 사진을 보면서 댓글 보기 — 댓글 칸이 아래에서 올라오는 창이 됨 ----
+  //  · 🖼 단추 · 사진 아래 💬 · 목록의 💬 로 들어오면(#cmts) 열림 → 사진은 위에 그대로, 옆으로 넘기기도 됨
+  //  · 손잡이를 끌어 높이 조절 · 아래로 끌거나 ✕ · 폰 뒤로 가기 = 닫기 · 댓글을 달고 새로고침돼도 창 유지
+  //  · 넓은 화면(960px 이상)은 CSS 로 왼쪽 사진 · 오른쪽 댓글 (이 창은 안 씀)
+  (function () {
+    var cs = $('#cmts'); if (!cs || !cs.hasAttribute('data-ph')) return;
+    var H = document.documentElement, pid = cs.getAttribute('data-ph'), KEY = 'clubcs:' + pid;
+    var MQ = window.matchMedia ? window.matchMedia('(max-width: 959px)') : { matches: false };
+    var list = $('.cmts', cs), hd = $('#cshd'), spacer = null;
+    function on() { return H.classList.contains('cs-on'); }
+    function topH() { var t = $('.top'); return t ? t.getBoundingClientRect().height : 56; }
+    function maxH() { return window.innerHeight - topH() - 24; }
+    function setH(h) { h = Math.max(window.innerHeight * 0.25, Math.min(h, maxH())); cs.style.setProperty('--cs-h', Math.round(h) + 'px'); }
+    function kb() {
+      var v = window.visualViewport, k = v ? Math.max(0, window.innerHeight - v.height - v.offsetTop) : 0;
+      cs.style.setProperty('--cs-kb', Math.round(k) + 'px');
+    }
+    function toHash() {
+      var m = /^#c(\d+)$/.exec(location.hash), el = m && document.getElementById('c' + m[1]);
+      if (el && list) list.scrollTop = Math.max(0, el.offsetTop - list.offsetTop - 8);
+    }
+    function open() {
+      if (!MQ.matches || on()) return;
+      // 댓글 칸이 화면 밖 창으로 빠지면 글 길이가 줄어 화면이 튐 → 같은 높이의 빈칸을 남겨 둠
+      if (!spacer) { spacer = document.createElement('div'); spacer.className = 'cs-spacer'; }
+      spacer.style.height = cs.offsetHeight + 'px'; cs.parentNode.insertBefore(spacer, cs.nextSibling);
+      var p = document.querySelector('#post-' + pid + ' .ph'), vh = window.innerHeight, h = vh * 0.6;
+      if (p) {
+        window.scrollTo({ top: Math.max(0, p.getBoundingClientRect().top + window.pageYOffset - topH()), behavior: 'instant' });
+        h = vh - p.getBoundingClientRect().bottom;   // 사진 바로 아래부터
+      }
+      setH(Math.max(vh * 0.38, Math.min(h, vh * 0.8))); kb();
+      H.classList.add('cs-on');
+      try { sessionStorage.setItem(KEY, String(Date.now())); } catch (e) {}
+      if (!(history.state && history.state.cs)) { try { history.pushState({ cs: 1 }, ''); } catch (e) {} }
+      requestAnimationFrame(toHash);
+    }
+    function close(viaBack) {
+      if (!on()) return;
+      H.classList.remove('cs-on');
+      if (spacer && spacer.parentNode) spacer.parentNode.removeChild(spacer);
+      try { sessionStorage.removeItem(KEY); } catch (e) {}
+      if (!viaBack && history.state && history.state.cs) history.back();
+    }
+    window.addEventListener('popstate', function () { if (on()) close(true); });
+    window.addEventListener('hashchange', function () { if (location.hash === '#cmts') open(); });
+    if ($('#csgo')) $('#csgo').addEventListener('click', open);
+    if ($('#csx')) $('#csx').addEventListener('click', function () { close(); });
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('#post-' + pid + ' .acts a');
+      if (!a || !/#cmts$/.test(a.getAttribute('href') || '') || !MQ.matches) return;
+      e.preventDefault(); open();
+    });
+    // 손잡이 끌기: 위로 = 크게 · 아래로 = 작게 · 많이 내리면 닫힘
+    var dy = 0, dh = 0, dragging = false;
+    hd.addEventListener('pointerdown', function (e) {
+      if (!on() || (e.target.closest && e.target.closest('button'))) return;
+      dragging = true; dy = e.clientY; dh = cs.getBoundingClientRect().height; cs.classList.add('drag');
+      try { hd.setPointerCapture(e.pointerId); } catch (x) {}
+    });
+    hd.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      cs.style.setProperty('--cs-h', Math.round(Math.max(60, Math.min(dh + dy - e.clientY, maxH()))) + 'px');
+    });
+    function endDrag() {
+      if (!dragging) return; dragging = false; cs.classList.remove('drag');
+      var h = cs.getBoundingClientRect().height;
+      if (h < window.innerHeight * 0.22) close(); else setH(h);
+    }
+    hd.addEventListener('pointerup', endDrag); hd.addEventListener('pointercancel', endDrag);
+    if (window.visualViewport) { visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb); }
+    window.addEventListener('resize', function () { if (on()) setH(cs.getBoundingClientRect().height); });
+    if (MQ.addEventListener) MQ.addEventListener('change', function () { if (!MQ.matches) close(); });
+    // 다시 열기: 댓글을 달고 새로고침됐을 때(같은 주소 기록) · 목록의 💬 로 들어왔을 때
+    var t = 0; try { t = +sessionStorage.getItem(KEY) || 0; } catch (e) {}
+    if ((t && Date.now() - t < 30 * 60 * 1000 && history.state && history.state.cs) || location.hash === '#cmts') open();
+  })();
 
   // ---- 사진 벽돌판: 짧은 줄에 차례로 넣기 (사진 비율을 미리 알아서 화면이 덜 흔들림) ----
   function masonry(el) {

@@ -3395,5 +3395,10 @@ module.exports = {
   "To browse by variety, see the",
   "按品种浏览请看",
   "按品種瀏覽請看"
+ ],
+ "사진 보며 댓글 보기": [
+  "View with photo",
+  "边看照片边看评论",
+  "邊看照片邊看留言"
  ]
 };

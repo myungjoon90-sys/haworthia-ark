@@ -24,7 +24,7 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-34';  // v37.11 태그 검색 · v37.10 club-33 글쓰기 화면에선 글쓰기 단추 끔 (v37.9 club-32 목록 위치 기억 · 사진 편집 · v37.8 club-31 댓글 좋아요)
+const VERSION = 'club-36';  // v37.13 사진 보며 댓글 보기(폰: 댓글 창 · PC: 나란히) · v37.12 club-35 구글 심사 전용 번호 · v37.11 club-34 태그 검색 · v37.10 club-33 글쓰기 화면에선 글쓰기 단추 끔 (v37.9 club-32 목록 위치 기억 · 사진 편집 · v37.8 club-31 댓글 좋아요)
 // (예전) const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----
@@ -1223,6 +1223,18 @@ self.addEventListener('fetch',e=>{
     if (nat.length < 6 || nat.length > 14) return null;
     return { key: '+' + cc + nat, to: nat, country: cc, intl: true };
   }
+  // v37.12 구글 Play 심사 전용 번호 (2026-12-17 사장님 A안)
+  //  · Railway 변수 CLUB_REVIEW_PHONE (예: +447700900123 — 영국 드라마용 예약 번호, 실제 사람에게 배정되지 않음)
+  //    + CLUB_REVIEW_CODE (숫자 6자리). 둘 다 있어야 켜짐
+  //  · 이 번호만 문자를 보내지 않고 고정 인증번호로 통과 (구글 요구: 다시 쓸 수 있고 만료되지 않는 로그인 정보)
+  //  · 1분 1회 · 1시간 5회 · 5번 틀리면 차단 같은 보호 장치는 그대로
+  function reviewKey() {
+    const raw = String(process.env.CLUB_REVIEW_PHONE || '').trim();
+    const code = String(process.env.CLUB_REVIEW_CODE || '').trim();
+    if (!raw || !/^\d{6}$/.test(code)) return '';
+    const pk = phoneOf({ phone: raw.startsWith('+') ? raw : '+' + raw });
+    return pk && !pk.email ? pk.key : '';
+  }
 
   r.post('/api/auth/send', async (req, res) => {
     const pk = phoneOf(req.body);
@@ -1230,16 +1242,19 @@ self.addEventListener('fetch',e=>{
     // v37.0 중국(+86) 번호는 문자 회사가 보낼 수 없음 (2025-12-05부터, 솔라피 안내) → 이메일로
     if (!pk.email && pk.country === '86') return fail(res, 400, '중국(+86) 번호로는 인증 문자를 보낼 수 없습니다. 「이메일」로 로그인해 주세요.');
     const phone = pk.key;
+    const review = !!reviewKey() && phone === reviewKey();   // v37.12 구글 심사 전용 번호
     if (limited('sms60:' + phone, 1, 60 * 1000)) return fail(res, 429, '인증번호를 방금 보냈습니다. 1분 후 다시 시도해 주세요.');
     if (limited('smsH:' + phone, 5, 3600 * 1000)) return fail(res, 429, '1시간에 5회까지 보낼 수 있습니다. 잠시 후 다시 시도해 주세요.');
     if (limited('smsIP:' + req.ip, 15, 3600 * 1000)) return fail(res, 429, '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.');
     // 해외 문자는 비싸니 하루 전체 상한 (Railway 변수 CLUB_INTL_DAILY_MAX, 기본 100건)
-    if (pk.intl && limited('intlDay', parseInt(process.env.CLUB_INTL_DAILY_MAX, 10) || 100, DAY)) return fail(res, 429, '오늘 해외 인증 문자 발송량이 많아 일시 중단되었습니다. 내일 다시 시도해 주세요.');
+    if (pk.intl && !review && limited('intlDay', parseInt(process.env.CLUB_INTL_DAILY_MAX, 10) || 100, DAY)) return fail(res, 429, '오늘 해외 인증 문자 발송량이 많아 일시 중단되었습니다. 내일 다시 시도해 주세요.');
     // v37.0 이메일 무료 요금제는 하루 100통 → 하루 전체 상한 (Railway 변수 CLUB_MAIL_DAILY_MAX, 기본 90통)
     if (pk.email && limited('mailDay', parseInt(process.env.CLUB_MAIL_DAILY_MAX, 10) || 90, DAY)) return fail(res, 429, '오늘 인증 메일 발송량이 많아 일시 중단되었습니다. 내일 다시 시도해 주세요.');
-    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    const code = review ? String(process.env.CLUB_REVIEW_CODE).trim() : String(crypto.randomInt(0, 1000000)).padStart(6, '0');
     q('UPDATE sms_codes SET used=1 WHERE phone=? AND used=0').run(phone);
     q('INSERT INTO sms_codes(phone,code_hash,ip,created_at) VALUES(?,?,?,?)').run(phone, hashCode(phone, code), req.ip || '', now());
+    // v37.12 심사 전용 번호: 문자를 보내지 않음 (고정 인증번호는 Play Console 「로그인 세부정보」에만 적어 둠)
+    if (review) { console.log('[club] 구글 심사 번호 인증 요청'); return res.json({ ok: true }); }
     if (pk.email) {
       if (mailer.mailReady()) {
         try {

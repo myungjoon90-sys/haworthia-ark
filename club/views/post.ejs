@@ -6,6 +6,8 @@
 <%# v36.0 (사장님: 「게시판 글 수정도 가능하게」) — 내 글이면 제목 아래 바로 보이게 (전에는 ⋯ 메뉴 안) %>
 <% if (c.mine) { %><div class="bown"><a href="<%= B %>/write?edit=<%= c.id %>">✏ <%= t('수정') %></a><button class="dng" type="button" data-act="/api/posts/<%= c.id %>/delete" data-confirm="<%= t('이 게시물을 삭제하시겠습니까?') %>" data-go="/board">🗑 <%= t('삭제') %></button></div><% } %></div>
 <% } %>
+<%# v37.13 (사장님 12-18 「B + D」) 사진 보며 댓글 보기 — 넓은 화면: 왼쪽 사진(고정) · 오른쪽 댓글 / 폰: 댓글 창이 아래에서 올라옴 %>
+<div class="pv<%= c.photos.length ? ' hasph' : '' %>"><div class="pvl">
 <%- include('_card', { c: c, full: true, followBtn: !(me && me.id === c.user.id) && !followingAuthor }) %>
 <div style="display:<%= c.board ? 'none' : 'flex' %>;align-items:center;gap:8px;flex-wrap:wrap;margin:-2px 2px 8px">
   <a class="chip" href="<%= B %>/?s=<%= c.species || 'etc' %>" style="padding:5px 12px;font-size:12.5px"><%= t('종') %> · <%= c.speciesLabel %></a>
@@ -17,6 +19,7 @@
   </select>
   <% } %>
 </div>
+</div><div class="pvr">
 <% diaries.forEach(function (d) { var first = d.entries[0], last = d.entries[d.entries.length - 1]; %>
 <section class="diary" data-cur="<%= d.cur %>">
   <div class="dhd">
@@ -50,8 +53,8 @@
   </div>
 </div>
 <% } %>
-<section class="card" id="cmts">
-  <div style="padding:14px 14px 4px;font-weight:800"><%= t('댓글') %> <%= cmts.filter(function (x) { return !x.hidden; }).length %></div>
+<section class="card" id="cmts"<% if (c.photos.length) { %> data-ph="<%= c.id %>"<% } %>>
+  <div class="cshd" id="cshd"><span class="cshandle" aria-hidden="true"></span><b><%= t('댓글') %> <%= cmts.filter(function (x) { return !x.hidden; }).length %></b><% if (c.photos.length) { %><button type="button" class="csgo" id="csgo">🖼 <%= t('사진 보며 댓글 보기') %></button><button type="button" class="csx" id="csx" aria-label="<%= t('닫기') %>">✕</button><% } %></div>
   <div class="cmts">
     <% if (!cmts.length) { %><div class="hint" style="padding:8px 0 4px"><%= t('첫 댓글을 남겨 주세요.') %></div><% } %>
     <%# v36.0 대댓글: 맨 위 댓글 → 그 아래 답글(ㄴ 들여쓰기, @닉네임) %>
@@ -67,6 +70,7 @@
     <button type="submit"><%= t('등록') %></button>
   </form>
 </section>
+</div></div>
 <%# v35.4 윗글·아랫글 (들어온 목록 순서 그대로) %>
 <% if (nav && (nav.prev || nav.next)) { var NQ = '?from=' + encodeURIComponent(nav.from || ''); %>
 <nav class="pnav" aria-label="<%= t('윗글·아랫글') %>">
