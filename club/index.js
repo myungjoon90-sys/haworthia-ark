@@ -24,7 +24,7 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-36';  // v37.13 사진 보며 댓글 보기(폰: 댓글 창 · PC: 나란히) · v37.12 club-35 구글 심사 전용 번호 · v37.11 club-34 태그 검색 · v37.10 club-33 글쓰기 화면에선 글쓰기 단추 끔 (v37.9 club-32 목록 위치 기억 · 사진 편집 · v37.8 club-31 댓글 좋아요)
+const VERSION = 'club-37';  // v37.14 흐린 사진 거르기·점수 보류·기존 사진 검사 · v37.13 club-36 사진 보며 댓글 보기(폰: 댓글 창 · PC: 나란히) · v37.12 club-35 구글 심사 전용 번호 · v37.11 club-34 태그 검색 · v37.10 club-33 글쓰기 화면에선 글쓰기 단추 끔 (v37.9 club-32 목록 위치 기억 · 사진 편집 · v37.8 club-31 댓글 좋아요)
 // (예전) const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----
@@ -135,6 +135,7 @@ function mountClub(app, deps) {
   const ADMIN_URL = ADMIN_HIDDEN ? ADMIN_SEG : '/admin';
   r.use((req, res, next) => {
     res.locals.ADMIN_URL = ADMIN_URL;
+    res.locals.BLUR = BLUR;   // v37.14 흐린 사진 기준 (글쓰기 화면이 씀)
     if (!ADMIN_HIDDEN) return next();
     const p = req.path;
     if (p === ADMIN_SEG || p.startsWith(ADMIN_SEG + '/')) { res.set('X-Robots-Tag', 'noindex, nofollow'); res.set('Referrer-Policy', 'no-referrer'); req.url = '/admin' + req.url.slice(ADMIN_SEG.length); return next(); }
@@ -207,7 +208,7 @@ function mountClub(app, deps) {
   // 번역이 빠진 문장 모으기 (시험 모드에서 /club/_missing 으로 확인)
   const MISSING = DEV ? new Set() : null;
   // 화면 스크립트(club.js)에서 쓰는 문장
-  const JS_KEYS = ['오늘 다른 사람 사진을 {n}개 더 올릴 수 있습니다.', '다른 사람 사진은 출처를 적어 주세요. (예: @닉네임 · 인스타그램)', '메일이 오지 않으면', '문자가 오지 않으면', '번호 다시 입력', '주소 다시 입력', '이메일 주소를 확인해 주세요.', '인증번호를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.', '중국(+86) 번호로는 인증 문자를 보낼 수 없습니다. 「이메일」로 로그인해 주세요.', '댓글을 입력해 주세요.', '사진을 열 수 없습니다.', '내용이 너무 깁니다. 2,000자까지 쓸 수 있습니다.', '이용약관 동의', '게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.', '이용약관 보기', '취소', '동의합니다',
+  const JS_KEYS = ['흐림', '초점이 맞지 않은 것 같습니다', '{n}번 사진이 많이 흐립니다. 잎 무늬가 보이도록 다시 찍어 주세요.', '{n}번 사진이 흐리거나 작습니다. 올릴 수는 있지만, 이벤트 점수는 운영자가 확인한 뒤에 들어갑니다.', '다시 고르기', '그래도 올리기', '오늘 다른 사람 사진을 {n}개 더 올릴 수 있습니다.', '다른 사람 사진은 출처를 적어 주세요. (예: @닉네임 · 인스타그램)', '메일이 오지 않으면', '문자가 오지 않으면', '번호 다시 입력', '주소 다시 입력', '이메일 주소를 확인해 주세요.', '인증번호를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.', '중국(+86) 번호로는 인증 문자를 보낼 수 없습니다. 「이메일」로 로그인해 주세요.', '댓글을 입력해 주세요.', '사진을 열 수 없습니다.', '내용이 너무 깁니다. 2,000자까지 쓸 수 있습니다.', '이용약관 동의', '게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.', '이용약관 보기', '취소', '동의합니다',
     '불러오는 중…', '더 보기', '주소를 복사했습니다.', '실패했습니다.', '사진은 10장까지 올릴 수 있습니다.', '대표', '삭제',
     '{n}/10장', '새 식물 이름을 입력해 주세요.', '저장하는 중…', '저장', '사진 또는 내용을 입력해 주세요.', '올리는 중… {p}%', '등록', '서버 응답 오류',
     '인터넷 연결을 확인해 주세요.', '올리는 중…', '보내는 중…', '인증번호 받기', '시험 모드: 인증번호 {code}', '방주 멤버로 확인되었습니다 ✦',
@@ -837,7 +838,8 @@ function mountClub(app, deps) {
     const followingAuthor = !!(req.user && q('SELECT 1 FROM follows WHERE follower_id=? AND followee_id=?').get(req.user.id, p.user_id));
     const nav = postNav(id, req.query.from, req);
     res.locals.navFrom = nav.from;   // 윗글·아랫글로 넘어가도 같은 목록 순서 그대로
-    page(res, 'post', { c, cmts, tops, pins, moreTag, moreList, diaries, followingAuthor, nav, spList: speciesList(), ogImage: c.photos[0] ? `${base}${req.B}/media/${c.photos[0].file}` : '',
+    const blurHold = !!(req.user && req.user.id === p.user_id && p.blur === 1 && ev.cfg().on);   // v37.14
+    page(res, 'post', { blurHold, c, cmts, tops, pins, moreTag, moreList, diaries, followingAuthor, nav, spList: speciesList(), ogImage: c.photos[0] ? `${base}${req.B}/media/${c.photos[0].file}` : '',
       title: req.t('{nick}님의 사진', { nick: c.user.nick }), rawTitle: true });
   });
 
@@ -1808,6 +1810,21 @@ self.addEventListener('fetch',e=>{
     return plant;
   }
 
+  // ---- v37.14 흐린 사진 (2026-12-20 사장님: 「이벤트 때문에 엄청 흐린 사진까지 올려 버림 — 걸러 줘, 삭제하면 점수에서 빠지게」 → C + D) ----
+  //  선명도 = 사진을 긴 쪽 640px 로 줄여 4×4 칸으로 나누고, 두 번째로 선명한 칸의 라플라시안 표준편차 (배경만 흐린 아웃포커스 사진은 통과)
+  //  2026-12-20 실제 클럽 사진 174장: 가운데 27 · 하위 10% 10 · 가장 낮은 5.3 / 선명한 사진에 흐림 2px → 5~7 · 3px → 3~4
+  //  block 미만 = 올리기 막음 · hold 미만 또는 짧은 쪽 small px 미만 = 이벤트 점수 보류(운영자 확인) — Railway 변수로 바꿀 수 있음
+  const numEnv = (k, d) => { const v = parseFloat(process.env[k]); return Number.isFinite(v) && v >= 0 ? v : d; };
+  const BLUR = { block: numEnv('CLUB_BLUR_BLOCK', 5), hold: numEnv('CLUB_BLUR_HOLD', 9), small: Math.round(numEnv('CLUB_BLUR_SMALL', 500)) };
+  const photoBad = (ph) => (ph.sharp != null && ph.sharp >= 0 && ph.sharp < BLUR.hold) || (ph.w > 0 && ph.h > 0 && Math.min(ph.w, ph.h) < BLUR.small);
+  function reBlur(pid) {   // 운영자가 인정(2)한 글·게시판 글은 그대로
+    const p = q('SELECT blur, board FROM posts WHERE id=?').get(pid);
+    if (!p || p.blur === 2 || p.board) return;
+    const bad = q('SELECT sharp, w, h FROM photos WHERE post_id=?').all(pid).some(photoBad);
+    if ((p.blur === 1) !== bad) q('UPDATE posts SET blur=? WHERE id=?').run(bad ? 1 : 0, pid);
+  }
+  const sharpIn = (v) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 && n < 100000 ? Math.round(n * 10) / 10 : null; };
+
   r.post('/api/posts', upAny, async (req, res) => {
     const files = req.files || [];
     try {
@@ -1842,15 +1859,18 @@ self.addEventListener('fetch',e=>{
       const src = board ? '' : (req.body.src_on === '1' ? String(req.body.src || '').replace(/\s+/g, ' ').trim().slice(0, 120) : '');
       if (!board && req.body.src_on === '1' && src.length < 2) { dropFiles(files); return fail(res, 400, '다른 사람 사진은 출처를 적어 주세요. (예: @닉네임 · 인스타그램)'); }
       if (src && srcFull(req)) { dropFiles(files); return res.status(429).json({ ok: false, error: res.locals.t(SRC_FULL_MSG, { n: PACE.srcDay }) }); }
+      // v37.14 아주 흐린 사진은 받지 않음 (게시판 글은 검사 안 함)
+      if (!board && idx.some((i) => { const v = sharpIn(req.body['s' + i]); return v != null && v < BLUR.block; })) { dropFiles(files); return fail(res, 400, '초점이 맞지 않은 사진이 있습니다. 잎 무늬가 보이도록 다시 찍어 주세요.'); }
       const result = tx(db, () => {
         const plant = board ? null : pickPlant(req, req.body);
         const info = q('INSERT INTO posts(user_id,plant_id,body,created_at,board,title,rich,src) VALUES(?,?,?,?,?,?,?,?)').run(req.user.id, plant ? plant.id : null, body, now(), board, board ? btitle : '', rich, src);
         const pid = Number(info.lastInsertRowid);
         idx.forEach((i, ord) => {
           const f = full[i]; const t = thumb[i] || f;
-          q('INSERT INTO photos(post_id,file,thumb,w,h,ord) VALUES(?,?,?,?,?,?)').run(pid, f.filename, t.filename,
-            parseInt(req.body['w' + i], 10) || 0, parseInt(req.body['h' + i], 10) || 0, ord);
+          q('INSERT INTO photos(post_id,file,thumb,w,h,ord,sharp) VALUES(?,?,?,?,?,?,?)').run(pid, f.filename, t.filename,
+            parseInt(req.body['w' + i], 10) || 0, parseInt(req.body['h' + i], 10) || 0, ord, board ? null : sharpIn(req.body['s' + i]));
         });
+        if (!board && idx.length) reBlur(pid);   // v37.14 흐리거나 작은 사진이 있으면 이벤트 점수 보류
         const used = new Set(idx.flatMap((i) => [full[i].filename, (thumb[i] || full[i]).filename]));
         dropFiles(files.filter((f) => !used.has(f.filename)));
         const tags = board ? [] : setPostTags(pid, body, plant);   // 게시판 글은 품종 태그·종을 쓰지 않음
@@ -2348,7 +2368,14 @@ self.addEventListener('fetch',e=>{
     const evAdm = { cfg: evc, phase: evs.phase, voided: evs.voided, top: evs.top, prizes: evs.prizes, at: evs.at, rows: evTop, ex: evEx, startYmd: ev.kstYmd(evc.start), endYmd: ev.kstYmd(evc.end) };
     const staffList = q("SELECT id, nick, staff, maker_name, maker_auto FROM users WHERE staff<>'' OR maker_name<>'' OR maker_auto<>'' ORDER BY id").all().map((x) => ({ ...x, br: breederOf(x.id) }));
     const makerList = [...ark.makers.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
-    page(res, 'admin', { staffList, makerList, disk: diskInfo(), bk: deps.bucketStatus ? deps.bucketStatus() : null, evAdm, privacyAdm: privacyCfg(), pending, reports, tagRows, typos, hidden, stats, users, spList, etcN, shopRows, shopInfo, pushN, arkReady: ark.t > 0, arkOfficial: ark.official.size, arkNames: ark.names.size, title: '운영자' });
+    // v37.14 흐린 사진: 점수 보류 글 + 아직 검사 안 한 사진 수
+    const blurPosts = q(`SELECT p.id, p.created_at, p.user_id, u.nick FROM posts p JOIN users u ON u.id=p.user_id
+                         WHERE p.blur=1 AND p.deleted=0 AND p.board='' ORDER BY p.id DESC LIMIT 100`).all();
+    for (const bp of blurPosts) bp.photos = q('SELECT id, thumb, sharp, w, h FROM photos WHERE post_id=? ORDER BY ord').all(bp.id).map((ph) => Object.assign(ph, { bad: photoBad(ph) }));
+    const blurAdm = { cfg: BLUR, list: blurPosts,
+      todo: q("SELECT COUNT(*) n FROM photos ph JOIN posts p ON p.id=ph.post_id WHERE ph.sharp IS NULL AND p.deleted=0 AND p.board=''").get().n,
+      okN: q("SELECT COUNT(*) n FROM posts WHERE blur=2 AND deleted=0").get().n };
+    page(res, 'admin', { blurAdm, staffList, makerList, disk: diskInfo(), bk: deps.bucketStatus ? deps.bucketStatus() : null, evAdm, privacyAdm: privacyCfg(), pending, reports, tagRows, typos, hidden, stats, users, spList, etcN, shopRows, shopInfo, pushN, arkReady: ark.t > 0, arkOfficial: ark.official.size, arkNames: ark.names.size, title: '운영자' });
   });
   r.post('/admin/login', (req, res) => {
     if (limited('adm:' + req.ip, 10, 15 * 60 * 1000)) return page(res, 'admin_login', { error: '잠시 뒤에 다시 해 주세요.', title: '운영자' });
@@ -2556,6 +2583,44 @@ self.addEventListener('fetch',e=>{
     q('UPDATE users SET blocked=? WHERE id=?').run(req.body.blocked ? 1 : 0, id);
     if (req.body.blocked) q('DELETE FROM sessions WHERE user_id=? AND admin=0').run(id);
     res.json({ ok: true });
+  });
+  // v37.14 흐린 사진 — 인정(점수 들어감) · 숨김 · 삭제 (숨김·삭제는 원래부터 점수에서 빠짐)
+  r.post('/api/admin/blur', (req, res) => {
+    if (!needAdmin(req, res)) return;
+    const id = parseInt(req.body.post_id, 10), act = String(req.body.act || '');
+    const p = q('SELECT id FROM posts WHERE id=? AND deleted=0').get(id);
+    if (!p) return fail(res, 404, '없는 글입니다.');
+    if (act === 'ok') q('UPDATE posts SET blur=2 WHERE id=?').run(id);
+    else if (act === 'hide') { q('UPDATE posts SET hidden=1 WHERE id=?').run(id); q('UPDATE tags SET pinned_post=NULL WHERE pinned_post=?').run(id); }
+    else if (act === 'del') { q('UPDATE posts SET deleted=1 WHERE id=?').run(id); q('UPDATE tags SET pinned_post=NULL WHERE pinned_post=?').run(id); console.log('[club] 흐린 사진 글 삭제 #' + id); }
+    else return fail(res, 400, '알 수 없는 동작입니다.');
+    res.json({ ok: true });
+  });
+  // v37.14 기존 사진 검사 — 운영자 브라우저가 사진을 받아 선명도를 재서 돌려줌 (서버에는 사진 분석 도구가 없음)
+  r.get('/api/admin/blur/todo', (req, res) => {
+    if (!needAdmin(req, res)) return;
+    const rows = q(`SELECT ph.id, ph.file FROM photos ph JOIN posts p ON p.id=ph.post_id
+                    WHERE ph.sharp IS NULL AND p.deleted=0 AND p.board='' ORDER BY ph.id DESC LIMIT 24`).all();
+    const left = q("SELECT COUNT(*) n FROM photos ph JOIN posts p ON p.id=ph.post_id WHERE ph.sharp IS NULL AND p.deleted=0 AND p.board=''").get().n;
+    res.json({ ok: true, left, items: rows.map((x) => ({ id: x.id, url: `${req.B}/media/${x.file}` })) });
+  });
+  r.post('/api/admin/blur/score', (req, res) => {
+    if (!needAdmin(req, res)) return;
+    const items = Array.isArray(req.body.items) ? req.body.items.slice(0, 50) : [];
+    const pids = new Set();
+    tx(db, () => {
+      for (const it of items) {
+        const id = parseInt(it.id, 10); if (!id) continue;
+        const ph = q('SELECT id, post_id, w, h FROM photos WHERE id=? AND sharp IS NULL').get(id); if (!ph) continue;
+        const v = sharpIn(it.s);
+        const w = ph.w || (parseInt(it.w, 10) || 0), h = ph.h || (parseInt(it.h, 10) || 0);
+        q('UPDATE photos SET sharp=?, w=?, h=? WHERE id=?').run(v == null ? -1 : v, w, h, id);
+        pids.add(ph.post_id);
+      }
+      for (const pid of pids) reBlur(pid);
+    });
+    const held = pids.size ? q(`SELECT COUNT(*) n FROM posts WHERE blur=1 AND id IN (${[...pids].map(() => '?').join(',')})`).get(...pids).n : 0;
+    res.json({ ok: true, n: items.length, held });
   });
   r.post('/api/admin/report-done', (req, res) => {
     if (!needAdmin(req, res)) return;

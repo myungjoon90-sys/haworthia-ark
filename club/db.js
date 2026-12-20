@@ -241,7 +241,9 @@ function openDb(dataDir) {
   addCol('users', 'google_id', "TEXT DEFAULT ''");      // v37.0 구글 로그인 — 구글 계정 식별값(sub)만
   addCol('posts', 'rich', "TEXT DEFAULT ''");
   addCol('posts', 'src', "TEXT DEFAULT ''");            // v37.7 「다른 사람 사진(인스타그램 등)」 체크한 글의 출처 — 비어 있지 않으면 퍼온 글 (하루 10개까지)           // v36.0 게시판 글 꾸미기(굵게·크기·색·밑줄·취소선) — 허용된 태그만 남긴 HTML, body 는 글자만
-  addCol('reports', 'target_user_id', 'INTEGER');        // 회원을 신고한 경우 그 회원
+  addCol('reports', 'target_user_id', 'INTEGER');
+  addCol('photos', 'sharp', 'REAL');                     // v37.14 선명도 (올릴 때 손님 폰에서 잼 · 없으면 아직 검사 안 함 · -1 = 검사 못 함)
+  addCol('posts', 'blur', 'INTEGER DEFAULT 0');          // v37.14 흐린 사진: 1 = 이벤트 점수 보류(운영자 확인 기다림) · 2 = 운영자 인정 · 0 = 문제없음        // 회원을 신고한 경우 그 회원
   db.exec(`CREATE TABLE IF NOT EXISTS blocks(
       blocker_id INTEGER NOT NULL,
       blocked_id INTEGER NOT NULL,

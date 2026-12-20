@@ -90,6 +90,31 @@
   <% }); %></table>
   <% } %>
 
+  <%# v37.14 (2026-12-20 사장님 C + D) 흐린 사진 — 점수 보류 글 확인 · 기존 사진 검사 %>
+  <% var BA = blurAdm; %>
+  <h2 id="blur">📷 흐린 사진 · 이벤트 점수 보류 <small style="font-weight:400;color:var(--sub)"><%= BA.list.length %>건</small></h2>
+  <p class="hint">선명도 <b><%= BA.cfg.block %></b> 미만은 올리기를 막고, <b><%= BA.cfg.hold %></b> 미만이거나 짧은 쪽 <b><%= BA.cfg.small %>px</b> 미만이면 올라가되 이벤트 점수가 보류됩니다. <b>인정</b>을 누르면 점수에 들어가고, 숨김·삭제하면 1분 안에 점수에서 빠집니다. 보통 사진은 20~40 정도입니다.</p>
+  <div class="blurscan">
+    <span id="blurleft">검사 안 한 기존 사진 <b><%= BA.todo %></b>장</span>
+    <% if (BA.todo) { %><button class="btn line s" id="blurscan" type="button">🔍 기존 사진 검사</button><% } %>
+    <span id="blurmsg" class="hint" style="margin:0"></span>
+  </div>
+  <% if (!BA.list.length) { %><p class="hint">점수 보류 중인 글이 없습니다.<% if (BA.okN) { %> (인정한 글 <%= BA.okN %>개)<% } %></p><% } %>
+  <div class="blurlist">
+  <% BA.list.forEach(function (bp) { %>
+    <div class="br">
+      <a class="bph" href="<%= B %>/p/<%= bp.id %>"><% bp.photos.slice(0, 4).forEach(function (ph) { %><span><img src="<%= B %>/media/<%= ph.thumb %>" alt="" loading="lazy"><i class="<%= ph.bad ? 'bad' : '' %>"><%= ph.sharp == null ? '?' : ph.sharp < 0 ? '×' : ph.sharp %><% if (ph.w && ph.h && Math.min(ph.w, ph.h) < BA.cfg.small) { %> · <%= Math.min(ph.w, ph.h) %>px<% } %></i></span><% }); %></a>
+      <div class="bi"><b><%= bp.nick %></b> <small>#<%= bp.id %> · <%= new Date(bp.created_at + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ') %></small>
+        <div class="bb">
+          <button class="btn gold s" data-act="/api/admin/blur" data-body='{"post_id":<%= bp.id %>,"act":"ok"}' data-go="reload">인정</button>
+          <button class="btn line s" data-act="/api/admin/blur" data-body='{"post_id":<%= bp.id %>,"act":"hide"}' data-go="reload">숨김</button>
+          <button class="btn line s" data-act="/api/admin/blur" data-body='{"post_id":<%= bp.id %>,"act":"del"}' data-confirm="이 글을 삭제할까요? 글에 달린 댓글 점수도 함께 빠집니다." data-go="reload">삭제</button>
+        </div>
+      </div>
+    </div>
+  <% }); %>
+  </div>
+
   <h2>🛒 판매 연결 (품종 페이지 아래 「지양하월시아에서 판매 중」)</h2>
   <% if (!shopInfo.enabled) { %>
   <p class="hint">꺼져 있습니다. Railway 변수 <b>CLUB_IMWEB_KEY</b> · <b>CLUB_IMWEB_SECRET</b> (아임웹 API 키, 팔림과 같은 값) 을 넣으면 켜집니다. 상품 주소는 <%= shopInfo.url %>/shop_view?idx=상품번호</p>
@@ -186,6 +211,34 @@
   <% }); %></table>
 </div>
 <script>
+// v37.14 기존 사진 검사 — 24장씩 받아 이 브라우저에서 선명도를 재고 서버에 기록 (닫으면 멈춤, 다시 누르면 이어서)
+(function () {
+  var b = document.getElementById('blurscan'); if (!b) return;
+  var msg = document.getElementById('blurmsg'), left = document.getElementById('blurleft');
+  var done = 0, held = 0, busy = false;
+  function load(u) { return new Promise(function (ok) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = u; }); }
+  function round() {
+    return fetch('<%= B %>/api/admin/blur/todo', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || '실패');
+      if (!r.items.length) return false;
+      left.innerHTML = '검사 안 한 기존 사진 <b>' + r.left + '</b>장';
+      var out = [];
+      return r.items.reduce(function (p, it) {
+        return p.then(function () { return load(it.url).then(function (im) {
+          out.push({ id: it.id, s: im ? window.clubSharp(im) : -1, w: im ? im.naturalWidth : 0, h: im ? im.naturalHeight : 0 });
+          done++; msg.textContent = done + '장 검사 · 보류 ' + held + '건';
+        }); });
+      }, Promise.resolve()).then(function () { return clubApi('/api/admin/blur/score', { items: out }); }).then(function (r2) {
+        if (!r2.ok) throw new Error(r2.error || '실패'); held += r2.held; msg.textContent = done + '장 검사 · 보류 ' + held + '건'; return true;
+      });
+    });
+  }
+  b.addEventListener('click', function () {
+    if (busy) return; busy = true; b.disabled = true; b.textContent = '검사하는 중… (이 화면을 닫지 마세요)';
+    (function loop() { round().then(function (more) { if (more) return loop(); b.textContent = '검사 끝'; msg.textContent = done + '장 검사 · 보류 ' + held + '건 — 새로고침하면 목록에 보입니다.'; setTimeout(function () { location.reload(); }, 1500); })
+      .catch(function (e) { busy = false; b.disabled = false; b.textContent = '🔍 이어서 검사'; msg.textContent = '멈춤: ' + e.message; }); })();
+  });
+})();
 document.getElementById('mergeform').addEventListener('submit', function (e) {
   e.preventDefault();
   var f = e.target, a = f.from.value.replace(/^#/, ''), b = f.to.value.replace(/^#/, '');

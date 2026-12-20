@@ -76,7 +76,7 @@ function makeEvent({ q, now }) {
     const S = new Map();
     const get = (id) => { let s = S.get(id); if (!s) { s = { userId: id, pts: 0, posts: 0, cmts: 0, lastAt: 0, dp: new Map(), dc: new Map(), dpc: new Set() }; S.set(id, s); } return s; };
     const posts = q(`SELECT p.id, p.user_id, p.created_at FROM posts p
-                     WHERE p.deleted=0 AND p.hidden=0 AND p.board='' AND p.created_at>=? AND p.created_at<=?   -- v35.8 게시판 글은 게시물 점수 없음
+                     WHERE p.deleted=0 AND p.hidden=0 AND p.board='' AND p.blur<>1 AND p.created_at>=? AND p.created_at<=?   -- v35.8 게시판 글은 게시물 점수 없음 · v37.14 흐린 사진 보류 글 빼고
                        AND EXISTS(SELECT 1 FROM photos ph WHERE ph.post_id=p.id) ORDER BY p.created_at, p.id`).all(c.start, t1);
     const cmts = q(`SELECT c.id, c.user_id, c.post_id, c.body, c.created_at FROM comments c JOIN posts p ON p.id=c.post_id
                     WHERE c.deleted=0 AND c.hidden=0 AND p.deleted=0 AND p.hidden=0 AND p.user_id<>c.user_id
@@ -112,12 +112,12 @@ function makeEvent({ q, now }) {
   //  posts 전체 = 프로필 「게시물」(숨김·삭제 아닌 글 · 게시판 글 포함) · cmts 전체 = 프로필 「댓글」(남의 글에 단 것)
   function breakdown(userId) {
     const c = cfg(), t1 = Math.min(c.end, now());
-    const P = { total: 0, ok: 0, before: 0, after: 0, board: 0, nophoto: 0, cap: 0, excluded: 0 };
+    const P = { total: 0, ok: 0, before: 0, after: 0, board: 0, nophoto: 0, blur: 0, cap: 0, excluded: 0 };
     const C = { total: 0, ok: 0, before: 0, after: 0, hiddenPost: 0, short: 0, cap: 0, samePost: 0, excluded: 0 };
     if (!userId) return { P, C, cmtMin: c.cmtMin };
     const u = q('SELECT id, blocked, staff FROM users WHERE id=?').get(userId);
     const excl = !u || u.blocked === 1 || (u.staff && u.staff !== '') || (c.exclude || []).map(Number).includes(userId);
-    const posts = q(`SELECT p.id, p.created_at, p.board, EXISTS(SELECT 1 FROM photos ph WHERE ph.post_id=p.id) hasPh FROM posts p
+    const posts = q(`SELECT p.id, p.created_at, p.board, p.blur, EXISTS(SELECT 1 FROM photos ph WHERE ph.post_id=p.id) hasPh FROM posts p
                      WHERE p.user_id=? AND p.hidden=0 AND p.deleted=0 ORDER BY p.created_at, p.id`).all(userId);
     const cmts = q(`SELECT c.id, c.post_id, c.body, c.created_at, p.hidden ph FROM comments c JOIN posts p ON p.id=c.post_id
                     WHERE c.user_id=? AND c.hidden=0 AND c.deleted=0 AND p.deleted=0 AND p.user_id<>c.user_id ORDER BY c.created_at, c.id`).all(userId);
@@ -128,6 +128,7 @@ function makeEvent({ q, now }) {
       if (x.created_at > t1) { P.after++; continue; }
       if (x.board) { P.board++; continue; }
       if (!x.hasPh) { P.nophoto++; continue; }
+      if (x.blur === 1) { P.blur++; continue; }   // v37.14 compute() 처럼 하루 개수도 안 씀
       if (excl) { P.excluded++; continue; }
       const d = dayNo(x.created_at), n = dp.get(d) || 0;
       if (n >= c.postDay) { P.cap++; continue; }

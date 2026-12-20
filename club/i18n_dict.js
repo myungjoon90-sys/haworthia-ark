@@ -3400,5 +3400,50 @@ module.exports = {
   "View with photo",
   "边看照片边看评论",
   "邊看照片邊看留言"
+ ],
+ "흐림": [
+  "Blurry",
+  "模糊",
+  "模糊"
+ ],
+ "초점이 맞지 않은 것 같습니다": [
+  "This photo looks out of focus",
+  "照片好像没有对焦",
+  "照片好像沒有對焦"
+ ],
+ "{n}번 사진이 많이 흐립니다. 잎 무늬가 보이도록 다시 찍어 주세요.": [
+  "Photo {n} is very blurry. Please retake it so the leaf patterns are clear.",
+  "第{n}张照片太模糊了，请重新拍摄，让叶片纹路清晰可见。",
+  "第{n}張照片太模糊了，請重新拍攝，讓葉片紋路清晰可見。"
+ ],
+ "{n}번 사진이 흐리거나 작습니다. 올릴 수는 있지만, 이벤트 점수는 운영자가 확인한 뒤에 들어갑니다.": [
+  "Photo {n} is blurry or too small. You can still post it, but event points are added only after an admin checks it.",
+  "第{n}张照片有些模糊或尺寸太小。仍可发布，但活动积分需管理员确认后才会计入。",
+  "第{n}張照片有些模糊或尺寸太小。仍可發布，但活動積分需管理員確認後才會計入。"
+ ],
+ "다시 고르기": [
+  "Choose again",
+  "重新选择",
+  "重新選擇"
+ ],
+ "그래도 올리기": [
+  "Post anyway",
+  "仍然发布",
+  "仍然發布"
+ ],
+ "초점이 맞지 않은 사진이 있습니다. 잎 무늬가 보이도록 다시 찍어 주세요.": [
+  "One of the photos is out of focus. Please retake it so the leaf patterns are clear.",
+  "有照片没有对焦，请重新拍摄，让叶片纹路清晰可见。",
+  "有照片沒有對焦，請重新拍攝，讓葉片紋路清晰可見。"
+ ],
+ "사진이 흐리거나 작아 이벤트 점수가 보류 중입니다. 운영자가 확인하면 점수에 들어갑니다.": [
+  "A photo in this post is blurry or small, so its event points are on hold until an admin checks it.",
+  "此帖子的照片有些模糊或太小，活动积分暂缓计入，管理员确认后即会计入。",
+  "此貼文的照片有些模糊或太小，活動積分暫緩計入，管理員確認後即會計入。"
+ ],
+ "사진이 흐려 확인 중인 글": [
+  "Posts on hold (blurry photo)",
+  "照片模糊、待确认的帖子",
+  "照片模糊、待確認的貼文"
  ]
 };

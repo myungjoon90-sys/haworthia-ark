@@ -899,3 +899,20 @@ html.evpop-on{overflow:hidden}
   .pv.hasph>.pvl .ph .strip img{max-height:calc(100vh - 200px)}
   .pv.hasph>.pvr{padding-bottom:160px}  /* 댓글 끝(입력칸)까지 내려도 왼쪽 사진이 밀려 올라가지 않게 */
 }
+
+/* v37.14 흐린 사진 (사장님 12-20 「C + D」) */
+.thumbs .t .blurb{position:absolute;right:4px;bottom:4px;font-size:10px;font-weight:800;background:#C0392B;color:#fff;padding:1px 6px;border-radius:6px}
+.thumbs .t.blurx img{outline:3px solid #C0392B;outline-offset:-3px}
+.blurhold{margin:-4px 0 12px;padding:10px 12px;border-radius:12px;background:#FDF3E1;color:#7A4E0B;font-size:13px;line-height:1.5}
+.blurscan{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px;font-size:13px}
+.blurlist{display:flex;flex-direction:column;gap:8px}
+.blurlist .br{display:flex;gap:10px;align-items:center;background:#fff;border-radius:12px;padding:8px}
+.blurlist .bph{display:flex;gap:4px;flex:none}
+.blurlist .bph span{position:relative;width:64px;height:64px;border-radius:8px;overflow:hidden;background:#eee}
+.blurlist .bph img{width:100%;height:100%;object-fit:cover}
+.blurlist .bph i{position:absolute;left:0;right:0;bottom:0;font-style:normal;font-size:10px;font-weight:800;text-align:center;background:rgba(0,0,0,.55);color:#fff;padding:1px 0}
+.blurlist .bph i.bad{background:#C0392B}
+.blurlist .bi{flex:1;min-width:0;font-size:13px}
+.blurlist .bi small{color:var(--sub)}
+.blurlist .bb{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+@media (max-width:520px){.blurlist .br{flex-direction:column;align-items:stretch}}

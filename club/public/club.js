@@ -41,6 +41,21 @@
     return termsBusy;
   }
   window.clubTermsGate = termsGate;
+  // v37.14 흐린 사진 경고 — canGo=false 면 「다시 고르기」만
+  function blurAsk(nums, canGo) {
+    return new Promise(function (done) {
+      var bg = document.createElement('div'); bg.className = 'tgate';
+      bg.innerHTML = '<div class="tbox"><h3></h3><p></p><div class="tbtns"></div></div>';
+      bg.querySelector('h3').textContent = '📷 ' + L('초점이 맞지 않은 것 같습니다');
+      bg.querySelector('p').textContent = canGo ? L('{n}번 사진이 흐리거나 작습니다. 올릴 수는 있지만, 이벤트 점수는 운영자가 확인한 뒤에 들어갑니다.', { n: nums.join(', ') })
+        : L('{n}번 사진이 많이 흐립니다. 잎 무늬가 보이도록 다시 찍어 주세요.', { n: nums.join(', ') });
+      var bx = bg.querySelector('.tbtns');
+      function close(ok) { bg.remove(); done(ok); }
+      if (canGo) { var g = document.createElement('button'); g.type = 'button'; g.className = 'btn line s'; g.textContent = L('그래도 올리기'); g.onclick = function () { close(true); }; bx.appendChild(g); }
+      var a = document.createElement('button'); a.type = 'button'; a.className = 'btn gold s'; a.textContent = L('다시 고르기'); a.onclick = function () { close(false); }; bx.appendChild(a);
+      document.body.appendChild(bg);
+    });
+  }
   function api(url, body) {
     return api0(url, body).then(function (r) {
       if (r && r.need === 'terms') return termsGate().then(function (ok) { return ok ? api0(url, body) : r; });
@@ -48,6 +63,28 @@
     });
   }
   window.clubApi = api;
+  // v37.14 사진 선명도: 긴 쪽 640px 로 줄여 4×4 칸 → 두 번째로 선명한 칸의 라플라시안 표준편차 (서버 index.js BLUR 주석 참고)
+  function clubSharp(img) {
+    var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height; if (!w || !h) return null;
+    var sc = Math.min(1, 640 / Math.max(w, h)), W = Math.max(16, Math.round(w * sc)), H = Math.max(16, Math.round(h * sc));
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
+    var d = x.getImageData(0, 0, W, H).data, n = W * H, g = new Float32Array(n), i, j;
+    for (i = 0, j = 0; i < n; i++, j += 4) g[i] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+    var s = new Float64Array(16), q2 = new Float64Array(16), k = new Float64Array(16);
+    for (var y = 1; y < H - 1; y++) {
+      var ty = Math.min(3, (y * 4 / H) | 0) * 4, row = y * W;
+      for (var xx = 1; xx < W - 1; xx++) { var p = row + xx, v = g[p - 1] + g[p + 1] + g[p - W] + g[p + W] - 4 * g[p], t = ty + Math.min(3, (xx * 4 / W) | 0); s[t] += v; q2[t] += v * v; k[t]++; }
+    }
+    var vs = []; for (var t2 = 0; t2 < 16; t2++) if (k[t2]) { var m = s[t2] / k[t2]; vs.push(q2[t2] / k[t2] - m * m); }
+    vs.sort(function (a, b) { return b - a; });
+    return Math.round(Math.sqrt(Math.max(0, vs[1] != null ? vs[1] : (vs[0] || 0))) * 10) / 10;
+  }
+  window.clubSharp = clubSharp;
+  function sharpOfBlob(blob) {
+    var p = window.createImageBitmap ? createImageBitmap(blob) : new Promise(function (ok, no) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = no; im.src = URL.createObjectURL(blob); });
+    return p.then(function (im) { var v = clubSharp(im); if (im.close) im.close(); return v; }).catch(function () { return null; });
+  }
   function needLogin() {
     if (LOGGED) return false;
     location.href = B + '/login?next=' + encodeURIComponent(location.pathname + location.search);
@@ -618,11 +655,19 @@
     var shots = [];
     var thumbs = $('#thumbs');
     var rq = Promise.resolve();   // 다시 자른 사진 만들기 차례 (올리기 전에 끝날 때까지 기다림)
+    // v37.14 흐린 사진 기준 (서버가 글쓰기 화면에 적어 줌) · 게시판 글은 검사 안 함
+    var BL = (wf.getAttribute('data-blur') || '').split(',').map(Number), BL_ON = BL.length === 3 && !wf.getAttribute('data-board');
+    function blurLv(s) {   // 2 = 막음 · 1 = 점수 보류 · 0 = 괜찮음
+      if (!BL_ON) return 0;
+      if (s.sharp != null && s.sharp < BL[0]) return 2;
+      if ((s.sharp != null && s.sharp < BL[1]) || (s.w > 0 && s.h > 0 && Math.min(s.w, s.h) < BL[2])) return 1;
+      return 0;
+    }
     function drawThumbs() {
-      thumbs.innerHTML = '';
+      thumbs.innerHTML = ''; wf._blurOk = false;
       shots.forEach(function (s, i) {
-        var d = document.createElement('div'); d.className = 't';
-        d.innerHTML = '<img src="' + s.url + '" alt="">' + (i === 0 ? '<span class="one">' + L('대표') + '</span>' : '') +
+        var d = document.createElement('div'); d.className = 't' + (blurLv(s) === 2 ? ' blurx' : '');
+        d.innerHTML = '<img src="' + s.url + '" alt="">' + (i === 0 ? '<span class="one">' + L('대표') + '</span>' : '') + (blurLv(s) ? '<span class="blurb">' + L('흐림') + '</span>' : '') +
           '<button type="button" class="rm" aria-label="' + L('삭제') + '">✕</button>' +
           (s.src ? '<button type="button" class="cut" aria-label="' + L('사진 편집') + '">✂</button>' : '');
         d.querySelector('.rm').onclick = function () { URL.revokeObjectURL(s.url); shots.splice(i, 1); drawThumbs(); };
@@ -686,6 +731,7 @@
       return Promise.all([cutRect(img, s.crop, k, 1600, 0.86, lut), cutRect(img, s.crop, k, 520, 0.8, lut)]).then(function (r) {
         if (s.url) URL.revokeObjectURL(s.url);
         s.full = r[0].blob; s.thumb = r[1].blob; s.w = r[0].w; s.h = r[0].h; s.url = URL.createObjectURL(r[1].blob);
+        return sharpOfBlob(r[0].blob).then(function (v) { s.sharp = v; });   // v37.14 흐린 사진 검사
       });
     }
     function rerender(s) {
@@ -1100,6 +1146,14 @@
         return;
       }
       if (!shots.length && !body) { btn.disabled = false; err.textContent = L('사진 또는 내용을 입력해 주세요.'); err.style.display = 'block'; return; }
+      // v37.14 흐린 사진: 아주 흐리면 다시 고르기만 · 조금 흐리거나 작으면 「그래도 올리기」(이벤트 점수는 운영자 확인 뒤)
+      var bx = [], bh = [];
+      shots.forEach(function (s, i) { var lv = blurLv(s); if (lv === 2) bx.push(i + 1); else if (lv === 1) bh.push(i + 1); });
+      if (bx.length || (bh.length && !wf._blurOk)) {
+        btn.disabled = false;
+        blurAsk(bx.length ? bx : bh, !bx.length).then(function (go) { if (go) { wf._blurOk = true; if (wf.requestSubmit) wf.requestSubmit(); else btn.click(); } });
+        return;
+      }
       // v37.7 사진을 다 올리기 전에 속도 제한·다른 사람 사진 개수를 먼저 확인
       fetch(B + '/api/me/pace?kind=post', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (pc) {
       if (pc && pc.wait) { btn.disabled = false; err.textContent = pc.msg; err.style.display = 'block'; return; }
@@ -1109,6 +1163,7 @@
         fd.append('f' + i, s.full, 'p' + i + '.jpg');
         fd.append('t' + i, s.thumb, 't' + i + '.jpg');
         fd.append('w' + i, s.w); fd.append('h' + i, s.h);
+        if (s.sharp != null) fd.append('s' + i, s.sharp);   // v37.14
       });
       function send() {
       var xhr = new XMLHttpRequest();

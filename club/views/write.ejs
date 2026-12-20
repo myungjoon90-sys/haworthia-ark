@@ -1,6 +1,6 @@
 <%- include('_head') %>
 <% var BD = (typeof board !== 'undefined' && board) ? board : ''; %>
-<form id="writeform" data-plant="<%= pick || '' %>" <% if (edit) { %>data-edit="<%= edit.id %>"<% } %> data-board="<%= BD %>">
+<form id="writeform" data-plant="<%= pick || '' %>" <% if (edit) { %>data-edit="<%= edit.id %>"<% } %> data-board="<%= BD %>" data-blur="<%= BLUR.block %>,<%= BLUR.hold %>,<%= BLUR.small %>">
   <div style="padding:16px 0 4px;display:flex;align-items:center"><h1 style="font-size:20px"><%= BD ? (edit ? t('게시판 글 수정') : t('게시판 글쓰기')) : (edit ? t('게시물 수정') : t('사진 등록')) %></h1><span id="photocount" style="margin-left:auto;font-size:13px;color:var(--sub)"></span></div>
 
   <% if (BD) { %>
