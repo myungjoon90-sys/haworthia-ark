@@ -5,8 +5,8 @@
 <% if (hofBand) { %>
 <%# v37.18 (2026-12-24 사장님: 「월별로 명예의 전당처럼 메인화면 가장 위에 3개 정도」) %>
 <section class="hof">
-  <div class="hh"><b>🏆 <%= hofBand.mode === 'final' ? t('{m}월 명예의 전당', { y: hofBand.y, m: hofBand.m }) : t('{m}월 TOP 3 · 진행 중', { y: hofBand.y, m: hofBand.m }) %></b><a href="<%= B %>/hof"><%= hofBand.past ? t('지난 달 →') : t('명예의 전당 →') %></a></div>
-  <%- include('_hof3', { items: hofBand.items }) %>
+  <div class="hh"><b>🏆 <%= hofBand.mode === 'final' ? t('{m}월 명예의 전당', { y: hofBand.y, m: hofBand.m }) : t('{m}월 TOP {n} · 진행 중', { y: hofBand.y, m: hofBand.m, n: hofBand.items.length }) %></b><a href="<%= B %>/hof"><%= hofBand.past ? t('지난 달 →') : t('명예의 전당 →') %></a></div>
+  <%- include('_hof3', { items: hofBand.items, key: hofBand.key }) %>
 </section>
 <% } %>
 <% if (evBand) { %>

@@ -1,0 +1,15 @@
+<%# v37.19 명예의 전당 화면 — 사진 크게 (폰 한 장씩 · PC 두 장씩) · 사진을 누르면 그 글 %>
+<% var MED = { 1: '🥇', 2: '🥈', 3: '🥉', 4: '🏅' }; %>
+<div class="hofbig"><% items.forEach(function (x) { var c = x.c, ph = c.photos[0], tg = c.tags[0]; %>
+  <article class="hb" id="h-<%= key %>-<%= x.rank %>">
+    <a class="im" href="<%= B %>/p/<%= c.id %>" style="aspect-ratio:<%= ph.w && ph.h ? ph.w + '/' + ph.h : '1/1' %>"><img src="<%= B %>/media/<%= ph.file %>" alt="" loading="lazy"><i class="md"><%= MED[x.rank] || x.rank %></i></a>
+    <div class="hi">
+      <b class="rk"><%= t('{n}위', { n: x.rank }) %></b>
+      <% if (tg) { %><a class="tg" href="<%= B %>/t/<%= encodeURIComponent(tg.key) %>">#<%= T.tagWord(tg.label) %></a><% } else if (c.plant) { %><span class="tg">🌱 <%= c.plant.name %></span><% } %>
+      <a class="nk" href="<%= B %>/u/<%= encodeURIComponent(c.user.nick) %>"><span class="ava s<%= AVC(c.user.id) %>"><%- AVI(c.user.id, c.user.nick) %></span><%= c.user.nick %></a>
+      <span class="sp"></span>
+      <span class="cnt">♥ <%= c.likes %> · 💬 <%= c.comments %></span>
+      <a class="go" href="<%= B %>/p/<%= c.id %>"><%= t('글 보기 →') %></a>
+    </div>
+  </article>
+<% }); %></div>

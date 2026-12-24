@@ -3525,5 +3525,20 @@ module.exports = {
   "No records yet.",
   "暂无记录。",
   "暫無記錄。"
+ ],
+ "{m}월 TOP {n} · 진행 중": [
+  "Top {n} · {y}/{m} · in progress",
+  "{m}月 TOP {n} · 进行中",
+  "{m}月 TOP {n} · 進行中"
+ ],
+ "매달 1일, 지난달에 올라온 사진 중 좋아요·댓글이 가장 많은 4장을 뽑습니다. (한 사람 1장)": [
+  "On the 1st of every month, we pick the 4 photos posted the previous month with the most likes and comments (one per member).",
+  "每月1日，从上个月上传的照片中选出点赞和评论最多的4张（每人1张）。",
+  "每月1日，從上個月上傳的照片中選出按讚和留言最多的4張（每人1張）。"
+ ],
+ "글 보기 →": [
+  "View post →",
+  "查看帖子 →",
+  "查看貼文 →"
  ]
 };

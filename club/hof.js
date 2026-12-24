@@ -1,5 +1,6 @@
 // =============================================================
 // v37.18 명예의 전당 (2026-12-24 사장님: 「전체 식물에서 월별로 명예의 전당처럼 메인화면 가장 위에 3개 정도」)
+//  v37.19 (12-24 사장님: 「사진이 너무 커 · 한 줄에 2개씩 두 줄로 총 4개 · 누르면 크게 볼 수 있게 명예 전당 코너로」) → 4장
 //  고른 안: 뽑는 법 A(지난달 수상작 · 매달 1일 0시 한국 시간 확정 · 운영자가 바꿀 수 있음 · 지난달 기록이 없으면 이번 달 진행 중)
 //           모양 A(가로 3칸) · 지난 달 모아보기 화면 · 수상자 온실·글에 배지 · 수상 알림
 //  반응 = 다른 회원의 좋아요 + 댓글×2 (인기순과 같은 계산) · 그 달에 올라온 사진 글만 · 한 사람 1장
@@ -17,7 +18,7 @@ const ym = (key) => { const [y, m] = key.split('-').map(Number); return { y, m }
 
 function makeHof({ q, notify, VISIBLE, now }) {
   const FROM = isKey(process.env.CLUB_HOF_FROM) ? process.env.CLUB_HOF_FROM : '2026-12';
-  const PER = 3;
+  const PER = 4;   // v37.19 3 → 4장
 
   // 그 달 후보 — 반응 많은 순 (cut = 이 시각 전의 좋아요·댓글만)
   function ranking(key, cut, limit) {
@@ -125,7 +126,7 @@ function makeHof({ q, notify, VISIBLE, now }) {
   }
   function setRank(key, rank, postId) {
     if (!isKey(key) || !done(key)) throw new Error('확정된 달만 바꿀 수 있습니다.');
-    if (![1, 2, 3].includes(rank)) throw new Error('순위는 1~3위입니다.');
+    if (!(rank >= 1 && rank <= PER)) throw new Error(`순위는 1~${PER}위입니다.`);
     const cur = new Map(q('SELECT rank, post_id, user_id FROM hof WHERE month=?').all(key).map((x) => [x.rank, x]));
     if (!postId) { const o = cur.get(rank); q('DELETE FROM hof WHERE month=? AND rank=?').run(key, rank); q('UPDATE hof_months SET n=(SELECT COUNT(*) FROM hof WHERE month=?) WHERE month=?').run(key, key); if (o) untell(key, o.post_id); return; }
     const s = monthStart(key), e = monthStart(nextKey(key));
@@ -153,6 +154,6 @@ function makeHof({ q, notify, VISIBLE, now }) {
     win.forEach((r, i) => tell(key, i + 1, r.id, r.user_id));
   }
 
-  return { band, months, live, hasPast, winsOfUser, winsOfPost, adminView, setRank, reset, ensure, monthKey, FROM, _ranking: ranking };
+  return { PER, band, months, live, hasPast, winsOfUser, winsOfPost, adminView, setRank, reset, ensure, monthKey, FROM, _ranking: ranking };
 }
 module.exports = { makeHof, monthKey, monthStart, nextKey, prevKey };
