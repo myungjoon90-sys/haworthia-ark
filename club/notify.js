@@ -50,6 +50,10 @@ function makeNotify({ db, q, T, I18N, DEV }) {
         const word = T.tagWord(n.tag_label || n.tag_key || '');
         return { title: t('#{tag} 마지막 기록 후 {n}일', { tag: word, n: n.days || 30 }), body: t('한 달 전 사진과 비교할 수 있도록 오늘의 모습을 기록해 주세요.'), url: `write?tag=${encodeURIComponent(word)}` };
       }
+      case 'hof': {   // v37.18 명예의 전당
+        const [k, r] = String(n.tag_key || '').split('#'); const [y, m] = String(k || '').split('-').map(Number);
+        return { title: t('🏆 {y}년 {m}월 명예의 전당 {r}위', { y, m, r }), body: t('회원님의 사진이 명예의 전당에 올랐습니다.'), url: 'hof' };
+      }
       default: return { title: t('하월시아 클럽'), body: '', url: 'noti' };
     }
   }

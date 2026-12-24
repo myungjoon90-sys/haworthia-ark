@@ -83,7 +83,12 @@
     <form method="post" action="/admin/new" enctype="multipart/form-data">
       <% if (form['reissue']) { %>
       <%# v37.15 재발행으로 넘어옴 %>
+      <% if (form['rwhy'] === 'label') { %>
+      <div style="margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(230,160,60,.6);background:rgba(230,160,60,.12);color:#F4D3A0;font-size:13.5px;line-height:1.6">🔁 <b>재발행</b> — 라벨 번호가 확인되지 않은 제출(손님이 적은 번호: <b><%= form['reissue'] %></b>)을 새 넘버 <b><%= form['plantId'] %></b> 로 발급합니다. 보증서 문자에 「라벨 번호가 확인되지 않아 새 번호로 발급했습니다」 한 줄이 들어갑니다.</div>
+      <input type="hidden" name="rwhy" value="label">
+      <% } else { %>
       <div style="margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(230,160,60,.6);background:rgba(230,160,60,.12);color:#F4D3A0;font-size:13.5px;line-height:1.6">🔁 <b>재발행</b> — 이전 번호 <b><%= form['reissue'] %></b> 대신 새 넘버 <b><%= form['plantId'] %></b> 로 발급합니다. 보증서 문자에 「이전 번호와 겹쳐 새 번호로 다시 발급했습니다」 한 줄이 들어갑니다.</div>
+      <% } %>
       <input type="hidden" name="reissue" value="<%= form['reissue'] %>">
       <% } %>
       <div class="panel">

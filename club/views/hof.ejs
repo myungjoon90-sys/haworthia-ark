@@ -1,0 +1,20 @@
+<%- include('_head') %>
+<%# v37.18 명예의 전당 모아보기 %>
+<div class="hofpage">
+  <h1>🏆 <%= t('명예의 전당') %></h1>
+  <p class="hint"><%= t('매달 1일, 지난달에 올라온 사진 중 좋아요·댓글이 가장 많은 3장을 뽑습니다. (한 사람 1장)') %></p>
+  <% if (live) { %>
+  <section class="hof live">
+    <div class="hh"><b><%= t('{m}월 TOP 3 · 진행 중', { y: live.y, m: live.m }) %></b></div>
+    <%- include('_hof3', { items: live.items }) %>
+  </section>
+  <% } %>
+  <% months.forEach(function (mo) { %>
+  <section class="hof">
+    <div class="hh"><b><%= t('{y}년 {m}월', { y: mo.y, m: mo.m }) %></b></div>
+    <%- include('_hof3', { items: mo.items }) %>
+  </section>
+  <% }); %>
+  <% if (!live && !months.length) { %><div class="empty-st"><i>🏆</i><%= t('아직 기록이 없습니다.') %></div><% } %>
+</div>
+<%- include('_foot', { tab: 'feed' }) %>

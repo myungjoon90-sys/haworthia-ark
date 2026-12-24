@@ -19,6 +19,7 @@ const mailer = (() => { try { return require('../lib/mailer'); } catch (e) { ret
 const { makeNotify } = require('./notify');
 const { makeShop } = require('./shop');
 const { makeEvent } = require('./event');
+const { makeHof } = require('./hof');   // v37.18 명예의 전당
 const I18N_DICT = require('./i18n_dict');
 const qrcode = require('qrcode-generator');
 
@@ -502,6 +503,14 @@ function mountClub(app, deps) {
     + 2*(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.created_at>=? AND c.user_id<>p.user_id AND c.hidden=0 AND c.deleted=0)
   )`;
   const VISIBLE = "p.hidden=0 AND p.deleted=0 AND p.board=''";   // v35.8 게시판 글은 사진 피드·태그·인기에 안 섞임
+  const hof = makeHof({ q, notify, VISIBLE, now });   // v37.18 명예의 전당
+  // 수상작 카드 3장 (cards() 를 거쳐 사진·태그·닉네임) — 실패해도 화면은 그대로
+  function hofCards(b, viewer) {
+    if (!b || !b.ids.length) return null;
+    const by = new Map(cards(b.ids, viewer).map((c) => [c.id, c]));
+    const items = b.ids.map((id, i) => ({ c: by.get(id), rank: b.ranks[i] })).filter((x) => x.c && x.c.photos.length);
+    return items.length ? { ...b, items } : null;
+  }
   const BOARDS = [['free', '자유'], ['qna', '질문'], ['info', '정보'], ['share', '나눔']];
   const BOARD_NAME = Object.fromEntries(BOARDS);
   function since30() { return now() - 30 * DAY; }
@@ -670,6 +679,32 @@ function mountClub(app, deps) {
   r.get('/healthz', (req, res) => res.send('ok'));
   r.get('/certificate/:id', (req, res) => res.redirect(ARK_URL + '/certificate/' + encodeURIComponent(req.params.id) + (req.query.k ? '?k=' + encodeURIComponent(req.query.k) : '')));
 
+  // v37.17 (2026-12-24 사장님: 「더보기 말고 페이지로도 볼 수 있게」 → A안 더 보기 + 페이지 번호)
+  //  보이는 주소는 ?p=3 (1부터) · 더 보기가 부르는 조각은 예전처럼 ?page=2&frag=1 (0부터)
+  function pageOf(req) {
+    if (req.query.p != null && req.query.p !== '') return Math.max(0, (parseInt(req.query.p, 10) || 1) - 1);
+    return Math.max(0, parseInt(req.query.page, 10) || 0);
+  }
+  //  ‹ 1 … 3 4 5 … 12 › — 지금 칸 앞뒤 1칸 · 처음·끝 근처면 4칸 · 한 칸만 빠지면 「…」 대신 그 번호
+  function pagerOf(pg, total, per, href) {
+    const last = Math.max(1, Math.ceil((total || 0) / per));
+    if (last <= 1) return null;
+    const cur = pg + 1;
+    let lo = Math.max(1, cur - 1), hi = Math.min(last, cur + 1);
+    if (cur <= 3) { lo = 1; hi = Math.min(last, 4); }
+    if (cur >= last - 2) { hi = last; lo = Math.max(1, Math.min(lo, last - 3)); }
+    const nums = [1]; for (let i = lo; i <= hi; i++) if (i > 1 && i < last) nums.push(i); nums.push(last);
+    const items = []; let prev = 0;
+    for (const n of nums) {
+      if (n - prev === 2) items.push({ n: n - 1, href: href(n - 1) });
+      else if (n - prev > 2) items.push({ gap: true });
+      items.push({ n, href: href(n), cur: n === cur });
+      prev = n;
+    }
+    return { cur, last, items, prev: cur > 1 ? href(Math.min(cur - 1, last)) : '', next: cur < last ? href(cur + 1) : '' };
+  }
+  const urlQ = (path, o) => { const s = Object.entries(o).filter(([, v]) => v !== '' && v != null).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&'); return path + (s ? '?' + s : ''); };
+
   // 피드 — 핀터레스트형 사진 벽돌판 (사장님 결정 2026-11-16)
   //  위 칩: 전체 + 인기 품종 → 누르면 그 품종만 (?t=열쇠) · 정렬 최신/인기(30일)
   const PIN_PER = 30;
@@ -677,7 +712,7 @@ function mountClub(app, deps) {
     await arkData(1500);
     const sort = ['new', 'hot', 'cert', 'follow'].includes(req.query.sort) ? req.query.sort : 'new';
     if (sort === 'follow' && !req.user) return loginRedirect(req, res);
-    const pg = Math.max(0, parseInt(req.query.page, 10) || 0);
+    const pg = pageOf(req);
     const tk = req.query.t ? resolveTag(T.tagKey(req.query.t)) : '';
     const spList = speciesList();
     const sq = String(req.query.s || '');
@@ -698,11 +733,28 @@ function mountClub(app, deps) {
     res.locals.navFrom = ['f', sort, tk, sp].join(':');   // v35.4 윗글·아랫글: 피드 순서
     const qs = (o) => '?' + Object.entries(Object.assign({ sort, t: tk, s: sp }, o)).filter(([k, v]) => v !== '' && v != null && !(k === 'sort' && v === 'new')).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
     const next = `${req.B}/${qs({ page: pg + 1, frag: 1 })}`;
+    // v37.17 페이지 번호 — 전체 개수
+    let total;
+    if (sort === 'follow') total = q(`SELECT COUNT(*) n FROM posts p ${J} WHERE ${VISIBLE}${W} AND p.user_id IN (SELECT followee_id FROM follows WHERE follower_id=?)`).get(...jp, req.user.id).n;
+    else if (sort === 'cert') total = q(`SELECT COUNT(*) n FROM posts p ${J} JOIN plants pl ON pl.id=p.plant_id WHERE ${VISIBLE}${W} AND pl.cert_status='ok' AND pl.deleted=0`).get(...jp).n;
+    else total = q(`SELECT COUNT(*) n FROM posts p ${J} WHERE ${VISIBLE}${W}`).get(...jp).n;
+    const pager = pagerOf(pg, total, PIN_PER, (n) => (`${req.B}/${qs({ p: n > 1 ? n : '' })}`).replace(/\?$/, ''));
+    res.locals.pager = pager;
     if (req.query.frag) return page(res, '_pins', { list, more, next, target: 'feedlist' });
     // 위 칩: 종 (만상·옥선…) + ETC
     const followN = req.user ? (q('SELECT COUNT(*) n FROM follows WHERE follower_id=?').get(req.user.id) || {}).n || 0 : 0;
     const evBand = !tk && !sp && pg === 0 ? eventBand(req) : null;
-    page(res, 'feed', { list, more, sort, tk, followN, tkLabel: tk ? tagLabel(tk) : '', sp, spList, spName: sp ? spLabelById(sp === 'etc' ? null : sp, req.lang) : '', next, title: '', evBand, tf: tfOf(res.locals.t) });
+    let hofBand = null;   // v37.18 명예의 전당 — 피드 첫 화면 맨 위 (종·태그 고르면 안 보임)
+    if (!tk && !sp && pg === 0) { try { hofBand = hofCards(hof.band(), req.user); if (hofBand) hofBand.past = hof.hasPast(); } catch (e) { console.warn('[명예의 전당] 띠 실패:', e.message); } }
+    page(res, 'feed', { list, more, sort, tk, followN, tkLabel: tk ? tagLabel(tk) : '', sp, spList, spName: sp ? spLabelById(sp === 'etc' ? null : sp, req.lang) : '', next, title: '', evBand, hofBand, tf: tfOf(res.locals.t) });
+  });
+
+  // v37.18 명예의 전당 모아보기 — 이번 달 진행 중 + 지난 달들
+  r.get('/hof', (req, res) => {
+    const lv = hof.live();
+    const live = hofCards({ key: lv.key, ...{ y: +lv.key.slice(0, 4), m: +lv.key.slice(5, 7) }, ids: lv.rows.map((x) => x.id), ranks: lv.rows.map((x, i) => i + 1) }, req.user);
+    const months = hof.months().map((x) => hofCards(x, req.user)).filter(Boolean);
+    page(res, 'hof', { live, liveKey: lv.key, months, title: '명예의 전당' });
   });
 
   // 글 하나
@@ -839,7 +891,8 @@ function mountClub(app, deps) {
     const nav = postNav(id, req.query.from, req);
     res.locals.navFrom = nav.from;   // 윗글·아랫글로 넘어가도 같은 목록 순서 그대로
     const blurHold = !!(req.user && req.user.id === p.user_id && p.blur === 1 && ev.cfg().on);   // v37.14
-    page(res, 'post', { blurHold, c, cmts, tops, pins, moreTag, moreList, diaries, followingAuthor, nav, spList: speciesList(), ogImage: c.photos[0] ? `${base}${req.B}/media/${c.photos[0].file}` : '',
+    let hofWins = []; try { hofWins = p.board ? [] : hof.winsOfPost(id); } catch (e) { /* 없으면 안 보임 */ }   // v37.18
+    page(res, 'post', { blurHold, hofWins, c, cmts, tops, pins, moreTag, moreList, diaries, followingAuthor, nav, spList: speciesList(), ogImage: c.photos[0] ? `${base}${req.B}/media/${c.photos[0].file}` : '',
       title: req.t('{nick}님의 사진', { nick: c.user.nick }), rawTitle: true });
   });
 
@@ -877,7 +930,7 @@ function mountClub(app, deps) {
   // v35.8 게시판 목록 (/board?c=free|qna|info|share)
   r.get('/board', (req, res) => {
     const c = BOARD_NAME[req.query.c] ? req.query.c : '';
-    const pg = Math.max(0, parseInt(req.query.page, 10) || 0);
+    const pg = pageOf(req);
     const blk = blockedIds(req.user && req.user.id);
     const rows = q(`SELECT p.id, p.user_id, p.board, p.title, p.body, p.created_at, u.nick,
                       (SELECT COUNT(*) FROM comments m WHERE m.post_id=p.id AND m.deleted=0 AND m.hidden=0) cm,
@@ -890,6 +943,10 @@ function mountClub(app, deps) {
     const list = rows.slice(0, 30).map((x) => ({ ...x, catName: BOARD_NAME[x.board] || '', breeder: breederOf(x.user_id) }));
     res.locals.navFrom = 'b:' + (c || 'all');
     const next = `${req.B}/board?${c ? 'c=' + c + '&' : ''}page=${pg + 1}&frag=1`;
+    // v37.17 페이지 번호
+    const bl = [...blk];
+    const total = q(`SELECT COUNT(*) n FROM posts p WHERE p.deleted=0 AND p.hidden=0 AND p.board<>'' ${c ? 'AND p.board=?' : ''} ${bl.length ? `AND p.user_id NOT IN (${bl.map(() => '?').join(',')})` : ''}`).get(...(c ? [c] : []), ...bl).n;
+    res.locals.pager = pagerOf(pg, total, 30, (n) => urlQ(`${req.B}/board`, { c, p: n > 1 ? n : '' }));
     if (req.query.frag) return page(res, '_brows', { list, more, next });
     page(res, 'board', { list, more, next, cat: c, boards: BOARDS, title: '게시판' });
   });
@@ -902,9 +959,10 @@ function mountClub(app, deps) {
     const key = resolveTag(raw);
     if (key !== raw) return res.redirect(req.B + '/t/' + encodeURIComponent(key));
     const sort = req.query.sort === 'hot' ? 'hot' : 'new';
-    const pg = Math.max(0, parseInt(req.query.page, 10) || 0);
+    const pg = pageOf(req);
     const s = since30();
     const n = (q(`SELECT COUNT(*) n FROM post_tags pt JOIN posts p ON p.id=pt.post_id WHERE pt.tag_key=? AND ${VISIBLE}`).get(key) || {}).n || 0;
+    res.locals.pager = pagerOf(pg, n, 30, (k) => urlQ(`${req.B}/t/${encodeURIComponent(key)}`, { sort: sort === 'hot' ? 'hot' : '', p: k > 1 ? k : '' }));   // v37.17
     const rows = sort === 'hot'
       ? q(`SELECT p.id, ${SCORE_SQL} sc FROM posts p JOIN post_tags pt ON pt.post_id=p.id WHERE pt.tag_key=? AND ${VISIBLE} ORDER BY sc DESC, p.id DESC LIMIT ? OFFSET ?`).all(s, s, key, 30 + 1, pg * 30)
       : q(`SELECT p.id FROM posts p JOIN post_tags pt ON pt.post_id=p.id WHERE pt.tag_key=? AND ${VISIBLE} ORDER BY p.id DESC LIMIT ? OFFSET ?`).all(key, 30 + 1, pg * 30);
@@ -967,8 +1025,10 @@ function mountClub(app, deps) {
                         (SELECT MAX(p.created_at) FROM posts p WHERE p.plant_id=pl.id AND ${VISIBLE}) last_at,
                         (SELECT ph.thumb FROM photos ph JOIN posts p ON p.id=ph.post_id WHERE p.plant_id=pl.id AND ${VISIBLE} ORDER BY p.id DESC, ph.ord LIMIT 1) cover
                       FROM plants pl WHERE pl.user_id=? AND pl.deleted=0 ORDER BY (pl.cert_status='ok') DESC, last_at DESC, pl.id DESC`).all(u.id);
-    const pg = Math.max(0, parseInt(req.query.page, 10) || 0);
+    const pg = pageOf(req);
     const rows = q(`SELECT p.id FROM posts p WHERE p.user_id=? AND p.deleted=0 AND p.board='' ${own || req.isAdmin ? '' : 'AND p.hidden=0'} ORDER BY p.id DESC LIMIT ? OFFSET ?`).all(u.id, 31, pg * 30);
+    const uTotal = q(`SELECT COUNT(*) n FROM posts p WHERE p.user_id=? AND p.deleted=0 AND p.board='' ${own || req.isAdmin ? '' : 'AND p.hidden=0'}`).get(u.id).n;   // v37.17
+    res.locals.pager = pagerOf(pg, uTotal, 30, (n) => urlQ(`${req.B}/u/${encodeURIComponent(u.nick)}`, { p: n > 1 ? n : '' }));
     res.locals.navFrom = 'u:' + u.id;   // v35.4 윗글·아랫글: 이 회원 글 순서
     const list = cards(rows.slice(0, 30).map((x) => x.id), req.user);
     const more = rows.length > 30;
@@ -1004,7 +1064,8 @@ function mountClub(app, deps) {
     const fol = followCounts(u.id);
     const iFollow = !!(req.user && !own && q('SELECT 1 FROM follows WHERE follower_id=? AND followee_id=?').get(req.user.id, u.id));
     const iBlock = !!(req.user && !own && isBlocked(req.user.id, u.id));
-    page(res, 'user', { evInfo, tfE: tfOf(res.locals.t), u, own, plants, list, more, next, stats, TIERS, diaries, fol, iFollow, iBlock, nickLocked: nickNext > now(), nickNextDate: nickNext ? T.ymd(nickNext) : '',
+    let hofWins = []; try { hofWins = hof.winsOfUser(u.id); } catch (e) { /* 없으면 안 보임 */ }   // v37.18
+    page(res, 'user', { hofWins, evInfo, tfE: tfOf(res.locals.t), u, own, plants, list, more, next, stats, TIERS, diaries, fol, iFollow, iBlock, nickLocked: nickNext > now(), nickNextDate: nickNext ? T.ymd(nickNext) : '',
       title: own ? '내 온실' : req.t('{nick}님의 온실', { nick: u.nick }), rawTitle: !own });
   });
 
@@ -2375,7 +2436,8 @@ self.addEventListener('fetch',e=>{
     const blurAdm = { cfg: BLUR, list: blurPosts,
       todo: q("SELECT COUNT(*) n FROM photos ph JOIN posts p ON p.id=ph.post_id WHERE ph.sharp IS NULL AND p.deleted=0 AND p.board=''").get().n,
       okN: q("SELECT COUNT(*) n FROM posts WHERE blur=2 AND deleted=0").get().n };
-    page(res, 'admin', { blurAdm, staffList, makerList, disk: diskInfo(), bk: deps.bucketStatus ? deps.bucketStatus() : null, evAdm, privacyAdm: privacyCfg(), pending, reports, tagRows, typos, hidden, stats, users, spList, etcN, shopRows, shopInfo, pushN, arkReady: ark.t > 0, arkOfficial: ark.official.size, arkNames: ark.names.size, title: '운영자' });
+    let hofAdm = null; try { hofAdm = hof.adminView(String(req.query.hm || '')); } catch (e) { console.warn('[명예의 전당] 운영자 화면:', e.message); }   // v37.18
+    page(res, 'admin', { hofAdm, blurAdm, staffList, makerList, disk: diskInfo(), bk: deps.bucketStatus ? deps.bucketStatus() : null, evAdm, privacyAdm: privacyCfg(), pending, reports, tagRows, typos, hidden, stats, users, spList, etcN, shopRows, shopInfo, pushN, arkReady: ark.t > 0, arkOfficial: ark.official.size, arkNames: ark.names.size, title: '운영자' });
   });
   r.post('/admin/login', (req, res) => {
     if (limited('adm:' + req.ip, 10, 15 * 60 * 1000)) return page(res, 'admin_login', { error: '잠시 뒤에 다시 해 주세요.', title: '운영자' });
@@ -2585,6 +2647,16 @@ self.addEventListener('fetch',e=>{
     res.json({ ok: true });
   });
   // v37.14 흐린 사진 — 인정(점수 들어감) · 숨김 · 삭제 (숨김·삭제는 원래부터 점수에서 빠짐)
+  // v37.18 명예의 전당 바꾸기 — {month, rank, post_id(0 = 빼기)} · {month, reset:1} = 자동 결과로 되돌리기
+  r.post('/api/admin/hof', (req, res) => {
+    if (!needAdmin(req, res)) return;
+    try {
+      const month = String(req.body.month || '');
+      if (req.body.reset) hof.reset(month);
+      else hof.setRank(month, parseInt(req.body.rank, 10), parseInt(req.body.post_id, 10) || 0);
+      res.json({ ok: true });
+    } catch (e) { fail(res, 400, e.message); }
+  });
   r.post('/api/admin/blur', (req, res) => {
     if (!needAdmin(req, res)) return;
     const id = parseInt(req.body.post_id, 10), act = String(req.body.act || '');

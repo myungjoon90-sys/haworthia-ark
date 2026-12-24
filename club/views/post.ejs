@@ -9,6 +9,7 @@
 <%# v37.13 (사장님 12-18 「B + D」) 사진 보며 댓글 보기 — 넓은 화면: 왼쪽 사진(고정) · 오른쪽 댓글 / 폰: 댓글 창이 아래에서 올라옴 %>
 <div class="pv<%= c.photos.length ? ' hasph' : '' %>"><div class="pvl">
 <%- include('_card', { c: c, full: true, followBtn: !(me && me.id === c.user.id) && !followingAuthor }) %>
+<% if (typeof hofWins !== 'undefined' && hofWins.length) { %><a class="hofwin" href="<%= B %>/hof"><% hofWins.forEach(function (w, i) { %><%= i ? ' · ' : '' %>🏆 <%= t('{y}년 {m}월 명예의 전당 {r}위', { y: w.y, m: w.m, r: w.rank }) %><% }); %></a><% } %>
 <% if (blurHold) { %><p class="blurhold">📷 <%= t('사진이 흐리거나 작아 이벤트 점수가 보류 중입니다. 운영자가 확인하면 점수에 들어갑니다.') %></p><% } %>
 <div style="display:<%= c.board ? 'none' : 'flex' %>;align-items:center;gap:8px;flex-wrap:wrap;margin:-2px 2px 8px">
   <a class="chip" href="<%= B %>/?s=<%= c.species || 'etc' %>" style="padding:5px 12px;font-size:12.5px"><%= t('종') %> · <%= c.speciesLabel %></a>

@@ -51,6 +51,8 @@
     .rif button { font-size:13px; padding:10px 14px; border-radius:9px; border:0; font-weight:700; cursor:pointer; background:linear-gradient(180deg,#F0B860,#D98E2B); color:#2a1600; }
     .rif button.cx { background:transparent; border:1px solid var(--line); color:var(--gold-soft); font-weight:400; }
     .rif .eh { flex-basis:100%; font-size:11.5px; color:#F4D3A0; opacity:.85; line-height:1.6; }
+    .rif select { background:rgba(0,0,0,0.3); border:1px solid rgba(230,160,60,0.55); color:#fff; border-radius:8px; padding:9px 10px; font-size:13px; max-width:100%; font-family:inherit; }
+    .rv .sug button.ri { border-color:rgba(230,160,60,0.6); background:transparent; color:#F4D3A0; }
     .rlist { margin-top:28px; }
     .rlist h2 { font-size:16px; margin:0 0 10px; color:var(--gold-soft); }
     .rlist table { width:100%; border-collapse:collapse; font-size:12.5px; }
@@ -114,9 +116,22 @@
               <button type="submit"<%= g.taken ? ' disabled' : '' %>><%= g.code || (gname(g.tab) + ' 줄') %> <%= g.name %><br/><small><%= g.why %> · <%= gname(g.tab) %><%= g.taken ? ' · 다른 분 등록이 이미 있음' : (g.same ? ' · 같은 분이 이미 등록함' : '') %></small></button></form>
             <% }); %>
             <form method="post" action="/admin/submissions/dismiss" onsubmit="return confirm('연결하지 않고 검토 목록에서 뺄까요? (제출로그에는 남습니다)')"><input type="hidden" name="logRow" value="<%= u.logRow %>"><button class="dis" type="submit">연결 안 함 (빼기)</button></form>
+            <button class="ri" type="button" data-reissue>🔁 재발행</button>
           </div>
           <form class="man" method="post" action="/admin/submissions/link-code">
             <input type="hidden" name="logRow" value="<%= u.logRow %>">직접: <input name="code" placeholder="예: G0160 · RG0514" autocomplete="off"><button class="dis" type="submit">이 번호 줄에 연결</button>
+          </form>
+          <%# v37.16 검토 카드 재발행 — 본보기 줄(후보) 라벨을 복사하고 번호만 새 번호로 · 없으면 손님이 적은 품종명 %>
+          <% var tpls = [], seen = {}; [u.auto].concat(u.suggestions || []).forEach(function (g) { if (!g || !g.tab || !g.rowNumber) return; var k = g.tab + '#' + g.rowNumber; if (seen[k]) return; seen[k] = 1; tpls.push({ k: k, t: (g.code || (gname(g.tab) + ' ' + g.rowNumber + '행')) + ' ' + (g.name || '') + ' · ' + gname(g.tab) }); }); %>
+          <form class="rif" method="post" action="/admin/submissions/reissue-log" data-who="<%= u.성함 %>" data-num="<%= u.입력넘버 %>" onsubmit="return riLogOk(this)">
+            <input type="hidden" name="logRow" value="<%= u.logRow %>">
+            <label>새 번호<input name="code" placeholder="RG0850 · G0123" autocomplete="off"></label>
+            <label>본보기 줄 (라벨 글자 복사)<select name="tpl">
+              <% tpls.forEach(function (t) { %><option value="<%= t.k %>"><%= t.t %></option><% }); %>
+              <option value="">본보기 없음 — 손님이 적은 품종명 「<%= u.품종명 || '없음' %>」</option>
+            </select></label>
+            <button type="submit">재발행하고 발급하러 가기 →</button><button class="cx" type="button" data-reissue>취소</button>
+            <div class="eh">라벨 번호가 확인되지 않은 제출을 새 번호로 발급합니다. 본보기 줄의 라벨 글자를 복사해 번호만 새 번호로 바꾼 줄을 장부 맨 아래에 만듭니다(장부에 새 번호 줄을 미리 적어 두셨으면 그 줄로). 본보기 줄은 건드리지 않습니다. 본보기가 같은 등급이면 번호만(850) 적어도 되고, 본보기 없음이면 RG0850 · G0123 처럼 앞 글자까지 적어 주세요.</div>
           </form>
         </div>
         <div class="acts"><% if (u.사진) { %><a class="photo" href="<%= u.사진 %>" target="_blank">사진 크게 보기</a><% } %></div>
@@ -207,6 +222,12 @@
   document.querySelectorAll('[data-edit]').forEach(function (b) {
     b.addEventListener('click', function () { var f = b.closest('.s').querySelector('.edf'); f.classList.toggle('on'); if (f.classList.contains('on')) f.querySelector('input[name=name]').focus(); });
   });
+  // v37.16 검토 카드 재발행 확인창
+  window.riLogOk = function (f) {
+    var c = f.code.value.trim(); if (!c) { alert('새 번호를 적어 주세요.'); return false; }
+    var s = f.tpl.options[f.tpl.selectedIndex];
+    return confirm((f.getAttribute('data-who') || '') + ' 님 제출(손님이 적은 번호: ' + (f.getAttribute('data-num') || '없음') + ')을\n새 번호 「' + c.toUpperCase() + '」 로 재발행할까요?\n\n· 본보기: ' + (s ? s.text : '') + '\n· 장부에 그 번호 줄이 있으면 그 줄로, 없으면 맨 아래에 새 줄을 만듭니다\n· 다음 화면(보증서 발급)에 새 넘버가 자동으로 들어갑니다');
+  };
   // v37.15 🔁 재발행 → 새 번호 칸 열기/닫기
   document.querySelectorAll('[data-reissue]').forEach(function (b) {
     b.addEventListener('click', function () { var f = b.closest('.s').querySelector('.rif'); f.classList.toggle('on'); if (f.classList.contains('on')) f.querySelector('input[name=code]').focus(); });

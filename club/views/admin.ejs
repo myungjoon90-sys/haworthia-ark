@@ -90,6 +90,36 @@
   <% }); %></table>
   <% } %>
 
+  <%# v37.18 명예의 전당 — 확정된 달 바꾸기 · 이번 달 진행 중 보기 %>
+  <% var HF = hofAdm; if (HF) { var MD = { 1: '🥇', 2: '🥈', 3: '🥉' }; var kd = function (t) { var d = new Date(t + 9 * 3600e3); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }; %>
+  <h2 id="hof">🏆 명예의 전당 <small style="font-weight:400;color:var(--sub)">매달 1일 0시(한국 시간) 지난달 확정 · <%= HF.from %>부터</small></h2>
+  <p class="hint">지난달에 올라온 사진 중 반응(다른 회원 좋아요 + 댓글×2)이 많은 3장 · 한 사람 1장 · 운영 계정·흐린 사진 보류·숨긴 글은 빠집니다. 바꾸면 새 수상자에게 알림이 갑니다.</p>
+  <% if (HF.months.length > 1) { %><div class="hofmo"><% HF.months.forEach(function (m) { %><a class="<%= m === HF.key ? 'on' : '' %>" href="?hm=<%= m %>#hof"><%= m %></a><% }); %></div><% } %>
+  <% if (!HF.key) { %><p class="hint"><b>아직 확정된 달이 없습니다.</b><% if (HF.live) { %> <%= HF.live %> 은(는) 진행 중이며 다음 달 1일 0시에 확정됩니다. 그동안 메인에는 「진행 중 TOP 3」이 보입니다.<% } %></p><% } else { %>
+  <h3 style="margin:10px 0 6px;font-size:14px"><%= HF.key %> 수상작</h3>
+  <div class="hofadm">
+  <% [1, 2, 3].forEach(function (rk) { var w = (HF.win || []).find(function (x) { return x.rank === rk; }); %>
+    <div class="hr"><span class="md"><%= MD[rk] %></span><% if (w) { %><a href="<%= B %>/p/<%= w.post_id %>"><% if (w.thumb) { %><img src="<%= B %>/media/<%= w.thumb %>" alt=""><% } %></a><span class="tx"><b><%= w.nick %></b> <small>#<%= w.post_id %> · <%= w.how === 'admin' ? '운영자 지정' : '자동' %></small></span>
+      <button class="btn line s" data-act="/api/admin/hof" data-body='{"month":"<%= HF.key %>","rank":<%= rk %>,"post_id":0}' data-confirm="<%= rk %>위를 비울까요?" data-go="reload">빼기</button>
+    <% } else { %><span class="tx" style="color:var(--sub)">비어 있음</span><% } %></div>
+  <% }); %>
+  </div>
+  <h3 style="margin:12px 0 6px;font-size:14px">후보 (반응 많은 순 12개)</h3>
+  <div class="hofadm">
+  <% (HF.cands || []).forEach(function (cd) { var at = (HF.win || []).find(function (x) { return x.post_id === cd.id; }); %>
+    <div class="hr"><a href="<%= B %>/p/<%= cd.id %>"><% if (cd.thumb) { %><img src="<%= B %>/media/<%= cd.thumb %>" alt=""><% } %></a><span class="tx"><b><%= cd.nick %></b> <small>#<%= cd.id %> · ♥ <%= cd.lk %> · 💬 <%= cd.cm %> · 점수 <%= cd.score %><%= at ? ' · 지금 ' + at.rank + '위' : '' %></small></span>
+      <span class="bb"><% [1, 2, 3].forEach(function (rk) { %><button class="btn <%= at && at.rank === rk ? 'gold' : 'line' %> s" data-act="/api/admin/hof" data-body='{"month":"<%= HF.key %>","rank":<%= rk %>,"post_id":<%= cd.id %>}' data-go="reload"><%= rk %>위</button><% }); %></span></div>
+  <% }); %>
+  <% if (!(HF.cands || []).length) { %><p class="hint">그 달에 올라온 사진이 없습니다.</p><% } %>
+  </div>
+  <p style="margin:8px 0 0"><button class="btn line s" data-act="/api/admin/hof" data-body='{"month":"<%= HF.key %>","reset":1}' data-confirm="<%= HF.key %> 수상작을 자동 결과로 되돌릴까요?" data-go="reload">자동 결과로 되돌리기</button></p>
+  <% } %>
+  <% if (HF.live && (HF.liveCands || []).length) { %>
+  <h3 style="margin:14px 0 6px;font-size:14px"><%= HF.live %> 진행 중 (보기만)</h3>
+  <div class="hofadm"><% HF.liveCands.forEach(function (cd) { %><div class="hr"><a href="<%= B %>/p/<%= cd.id %>"><% if (cd.thumb) { %><img src="<%= B %>/media/<%= cd.thumb %>" alt=""><% } %></a><span class="tx"><b><%= cd.nick %></b> <small>#<%= cd.id %> · ♥ <%= cd.lk %> · 💬 <%= cd.cm %> · 점수 <%= cd.score %></small></span></div><% }); %></div>
+  <% } %>
+  <% } %>
+
   <%# v37.14 (2026-12-20 사장님 C + D) 흐린 사진 — 점수 보류 글 확인 · 기존 사진 검사 %>
   <% var BA = blurAdm; %>
   <h2 id="blur">📷 흐린 사진 · 이벤트 점수 보류 <small style="font-weight:400;color:var(--sub)"><%= BA.list.length %>건</small></h2>

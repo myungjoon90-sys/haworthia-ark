@@ -1,0 +1,3 @@
+<%# v37.18 명예의 전당 3칸 — items: [{ c: 카드, rank }] %>
+<% var MED = { 1: '🥇', 2: '🥈', 3: '🥉' }; %>
+<div class="hof3"><% items.forEach(function (x) { var c = x.c, ph = c.photos[0], tg = c.tags[0]; %><a class="hc" href="<%= B %>/p/<%= c.id %>"><span class="im"><img src="<%= B %>/media/<%= ph.thumb %>" alt="" loading="lazy"><i class="md"><%= MED[x.rank] || x.rank %></i></span><b class="tg"><%= tg ? '#' + T.tagWord(tg.label) : (c.plant ? '🌱 ' + c.plant.name : '') %></b><span class="nk"><%= c.user.nick %></span></a><% }); %></div>

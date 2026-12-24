@@ -2,6 +2,13 @@
 <div class="install" id="install"><span style="font-size:22px">🌿</span><div><b><%= t('홈 화면에 클럽 추가') %></b><div class="how" style="font-size:12px;opacity:.85"><%= t('앱처럼 바로 열 수 있습니다') %></div></div><button class="go" type="button"><%= t('설치') %></button><button class="x" type="button" aria-label="<%= t('닫기') %>">✕</button></div>
 
 <% var sq = function (o) { var a = []; var v = Object.assign({ s: sp, t: tk, sort: sort }, o); if (v.s) a.push('s=' + v.s); if (v.t) a.push('t=' + encodeURIComponent(v.t)); if (v.sort && v.sort !== 'new') a.push('sort=' + v.sort); return B + '/' + (a.length ? '?' + a.join('&') : ''); }; %>
+<% if (hofBand) { %>
+<%# v37.18 (2026-12-24 사장님: 「월별로 명예의 전당처럼 메인화면 가장 위에 3개 정도」) %>
+<section class="hof">
+  <div class="hh"><b>🏆 <%= hofBand.mode === 'final' ? t('{m}월 명예의 전당', { y: hofBand.y, m: hofBand.m }) : t('{m}월 TOP 3 · 진행 중', { y: hofBand.y, m: hofBand.m }) %></b><a href="<%= B %>/hof"><%= hofBand.past ? t('지난 달 →') : t('명예의 전당 →') %></a></div>
+  <%- include('_hof3', { items: hofBand.items }) %>
+</section>
+<% } %>
 <% if (evBand) { %>
 <a class="ev-band" href="<%= B %>/event"><span class="ic">🏆</span><div><b><%= tf(evBand.cfg.title) %> · <%= evBand.phase === 'done' ? t('결과 발표') : t('{d}까지', { d: evBand.endYmd.slice(5).replace('-', '/') }) %></b>
   <small><%= evBand.groups.slice(0, 3).map(function (g) { return (g.from === g.to ? t('{n}위', { n: g.from }) : t('{a}~{b}위', { a: g.from, b: g.to })) + ' ' + tf(g.label); }).join(' · ') %><%= evBand.groups.length > 3 ? ' · ' + t('{n}위까지 시상', { n: evBand.groups[evBand.groups.length - 1].to }) : '' %></small></div>
@@ -29,4 +36,5 @@
 <% } %>
 <div class="masonry" id="feedlist"><% list.forEach(function (c) { %><%- include('_pin', { c: c }) %><% }); %></div>
 <% if (more) { %><button class="btn line moreb" data-more="<%= next %>" data-target="feedlist"><%= t('더 보기') %></button><% } %>
+<%- include('_pager', { target: 'feedlist' }) %>
 <%- include('_foot', { tab: sort === 'hot' ? 'hot' : 'feed' }) %>

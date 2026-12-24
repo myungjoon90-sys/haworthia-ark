@@ -527,10 +527,21 @@
       var target = document.getElementById(b.getAttribute('data-target'));
       var nb = tmp.querySelector('[data-more]');
       $$('[data-more]', tmp).forEach(function (x) { x.parentNode.removeChild(x); });
+      // v37.17 페이지 번호 줄도 새로 받은 칸으로 (지금 화면에 보이는 칸은 다 진하게 · ‹ 는 처음 들어온 칸 앞으로)
+      var np = tmp.querySelector('[data-pager]');
+      $$('[data-pager]', tmp).forEach(function (x) { x.parentNode.removeChild(x); });
       var holder = tmp.querySelector('.grid') || tmp;
       if (target._m) masonryAdd(target, $$('.pin', holder));
       else while (holder.firstChild) target.appendChild(holder.firstChild);
       bindStrips(target);
+      var op = document.querySelector('[data-pager="' + b.getAttribute('data-target') + '"]');
+      if (np && op) {
+        var shown = $$('.pgn.on', op).map(function (x) { return x.textContent.trim(); });
+        $$('a.pgn', np).forEach(function (x) { if (shown.indexOf(x.textContent.trim()) >= 0) x.classList.add('on'); });
+        var opv = op.querySelector('.pgp.prev'), npv = np.querySelector('.pgp.prev');
+        if (opv && npv) npv.parentNode.replaceChild(opv.cloneNode(true), npv);
+        op.parentNode.replaceChild(np, op);
+      }
       if (nb) { b.setAttribute('data-more', nb.getAttribute('data-more')); b.disabled = false; b.textContent = L('더 보기'); }
       else b.parentNode.removeChild(b);
       return true;

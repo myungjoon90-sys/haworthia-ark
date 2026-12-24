@@ -29,6 +29,7 @@
 <% } else { %>
   <div class="masonry" id="gridlist"><% list.forEach(function (c) { %><%- include('_pin', { c: c }) %><% }); %></div>
   <% if (more) { %><button class="btn line moreb" data-more="<%= next %>" data-target="gridlist"><%= t('더 보기') %></button><% } %>
+  <%- include('_pager', { target: 'gridlist' }) %>
 <% } %>
 <a class="btn gold" href="<%= B %>/write?tag=<%= encodeURIComponent(word) %>" style="margin:18px 0">＋ <%= t('#{tag} 사진 등록', { tag: word }) %></a>
 <% if (forSale.n) { %>

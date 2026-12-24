@@ -9,7 +9,8 @@
   <div class="empty-st"><i>💬</i><%= t('아직 게시물이 없습니다.') %><br><%= t('궁금한 것, 나누고 싶은 이야기를 자유롭게 남겨 주세요.') %>
     <div style="margin-top:16px"><a class="btn gold s" href="<%= B %>/write?board=<%= cat || 'free' %>">＋ <%= t('글쓰기') %></a></div></div>
 <% } else { %>
-<div class="blist" id="blist"><%- include('_brows', { list: list, more: false, next: next }) %></div>
+<div class="blist" id="blist"><%- include('_brows', { list: list, more: false, next: next, pager: null }) %></div>
 <% if (more) { %><button class="btn line moreb" data-more="<%= next %>" data-target="blist"><%= t('더 보기') %></button><% } %>
+<%- include('_pager', { target: 'blist' }) %>
 <% } %>
 <%- include('_foot', { tab: 'board' }) %>

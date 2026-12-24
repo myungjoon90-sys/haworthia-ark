@@ -6,6 +6,7 @@
   <div style="min-width:0">
     <h1><%= u.nick %> <%- include('_badges', { u: u }) %></h1>
     <p><%= u.bio || (own ? t('소개를 입력해 주세요.') : '') %></p>
+    <% if (typeof hofWins !== 'undefined' && hofWins.length) { %><div class="hofbdg"><% hofWins.forEach(function (w) { %><a href="<%= B %>/p/<%= w.post_id %>">🏆 <%= t('{y}년 {m}월 {r}위', { y: w.y, m: w.m, r: w.rank }) %></a><% }); %></div><% } %><%# v37.18 명예의 전당 배지 %>
   </div>
 </div>
 <div class="follow-row">
@@ -93,6 +94,7 @@
 <% if (!list.length) { %><div class="empty-st" style="padding:26px"><i>📷</i><%= own ? t('첫 사진을 등록해 주세요.') : t('등록한 사진이 없습니다.') %></div><% } else { %>
 <div class="masonry" id="gridlist"><% list.forEach(function (c) { %><%- include('_pin', { c: c }) %><% }); %></div>
 <% if (more) { %><button class="btn line moreb" data-more="<%= next %>" data-target="gridlist"><%= t('더 보기') %></button><% } %>
+<%- include('_pager', { target: 'gridlist' }) %>
 <% } %>
 <% } /* iBlock */ %>
 <%- include('_foot', { tab: own ? 'me' : '' }) %>

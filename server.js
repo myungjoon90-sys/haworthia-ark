@@ -311,6 +311,7 @@ app.get('/admin/new', requireLogin, (req, res) => {
   if (q.phone) form.phone = String(q.phone);
   if (q.grade && sheets.GRADE_TABS[q.grade]) form.grade = String(q.grade);   // v37.15 재발행: 등급도 미리 골라 둠
   if (q.reissue) form.reissue = String(q.reissue).slice(0, 80);           // v37.15 재발행: 예전 번호 (보증서 문자에 한 줄)
+  if (q.rwhy === 'label') form.rwhy = 'label';                            // v37.16 라벨 번호가 확인되지 않아 재발행
   res.render('register', { error: null, result: null, form, grades: Object.keys(sheets.GRADE_TABS) });
 });
 
@@ -528,6 +529,38 @@ app.post('/admin/submissions/reissue', requireLogin, async (req, res) => {
     res.redirect('/admin/new?' + q.toString());
   } catch (e) { res.redirect('/admin/submissions?m=' + encodeURIComponent('⚠️ 재발행 못 함: ' + korErr(e))); }
 });
+// v37.16 (2026-12-21 사장님: 「등록 전에, 글씨가 제대로 확인되지 않아 심사 중인 것도 재발행」 → A안)
+//  🔎 검토 카드(목록에서 바로 못 찾은 제출) → 새 번호 + 본보기 줄(후보 줄 라벨 복사 · 없으면 손님이 적은 품종명)
+//  → 새 번호 줄에 손님 등록(확인대기) → 제출로그 「재발행 → 새 번호」 → 「재발행」 탭 기록 → 보증서 발급 화면
+app.post('/admin/submissions/reissue-log', requireLogin, async (req, res) => {
+  try {
+    const logRow = parseInt(req.body.logRow, 10);
+    const log = (await sheets.listSubmissionLog()).find((e) => e.logRow === logRow);
+    if (!log) throw new Error('제출로그에서 그 줄을 찾지 못했습니다. 새로고침해 주세요.');
+    if (!/확인 필요/.test(log.처리상태)) throw new Error('이미 처리한 제출입니다. 새로고침해 주세요.');
+    const want = String(req.body.code || '').trim();
+    if (!want) throw new Error('새 번호를 적어 주세요.');
+    let tTab = '', tRow = 0;
+    const tpl = String(req.body.tpl || '');
+    if (tpl) {
+      const i = tpl.lastIndexOf('#'); tTab = tpl.slice(0, i); tRow = parseInt(tpl.slice(i + 1), 10);
+      if (!tTab || !(tRow > 1) || !(await sheets.labelRowAt(tTab, tRow))) throw new Error('본보기 줄을 시트에서 찾지 못했습니다. 새로고침해 주세요.');
+    }
+    const r = await sheets.reissueLabel(tTab, tRow, want, { fromLog: true, vname: log.품종명, inputNum: log.입력넘버 });
+    const photo = log.사진 || photoNearStamp(req, log.제출일시);
+    await sheets.updateRoyalRow(r.tab, r.rowNumber, { 제출자명: log.성함, 제출자연락처: log.연락처, 제출일: log.제출일시, 등록상태: '제출완료(확인대기)', 제출사진: photo });
+    await sheets.markSubmissionLog(log.logRow, log.stCol, `재발행 → ${r.code || r.full}`);
+    const when = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+    try {
+      await sheets.appendReissue({ 일시: when, 등급: r.key || r.tab, '예전 번호': `${r.oldShown} · 라벨 확인 안 됨`, '새 번호': r.full,
+        품종명: r.vname || log.품종명 || '', 성함: log.성함, 연락처: log.연락처, '예전 줄': `검토 목록 (제출로그 ${log.logRow}행)`, '새 줄': `${r.rowNumber}행`,
+        어떻게: r.made + (r.tplShown ? ` · 본보기 ${r.tplShown}` : ' · 본보기 없음') });
+    } catch (e) { console.warn('[재발행] 기록 탭에 못 적음:', e.message); }
+    console.log(`[재발행·검토] 제출로그 ${log.logRow}행 ${r.oldShown} → ${r.tab} ${r.rowNumber}행 ${r.full} (${log.성함}) · ${r.made}`);
+    const q = new URLSearchParams({ num: r.full, owner: log.성함, phone: log.연락처, vname: r.vname || log.품종명 || '', grade: r.key || '', reissue: r.oldShown, rwhy: 'label' });
+    res.redirect('/admin/new?' + q.toString());
+  } catch (e) { res.redirect('/admin/submissions?m=' + encodeURIComponent('⚠️ 재발행 못 함: ' + korErr(e))); }
+});
 app.post('/admin/submissions/edit', requireLogin, async (req, res) => {
   try {
     const tab = String(req.body.tab || ''), row = parseInt(req.body.row, 10);
@@ -678,11 +711,13 @@ app.post('/admin/new', requireLogin, upload.single('photo'), async (req, res) =>
     if (form['고객전화']) {
       const url = ownerCertUrl(req, form['고유번호']);
       const reissueOld = String(b.reissue || '').trim().slice(0, 80);   // v37.15 재발행 안내
+      const reissueLabelWhy = b.rwhy === 'label';                         // v37.16 검토 카드에서 재발행
       const sendResult = await messaging.sendCertificate({
         to: form['고객전화'],
         name: form['소유자'] || '',
         url,
-        note: reissueOld ? `이전 번호(${reissueOld})와 겹쳐 새 번호로 다시 발급했습니다.\n새 번호: ${form['고유번호']}` : '',
+        note: reissueLabelWhy ? `라벨 번호가 확인되지 않아 새 번호로 발급했습니다.\n새 번호: ${form['고유번호']}`
+          : reissueOld ? `이전 번호(${reissueOld})와 겹쳐 새 번호로 다시 발급했습니다.\n새 번호: ${form['고유번호']}` : '',
       });
       const plant = await sheets.findById(form['고유번호']);
       if (plant) {
@@ -709,7 +744,7 @@ app.post('/admin/new', requireLogin, upload.single('photo'), async (req, res) =>
     });
   } catch (err) {
     console.error(err);
-    const viewForm = { grade: form['등급'], plantId: form['고유번호'], variety: form['품종명'], breeder: form['육종가'], bredYear: form['육종연도'], mother: form['모본'], father: form['부본'], dna: form['DNA마커'], owner: form['소유자'], history: form['소유이력'], adminMsg: form['관리자메시지'], phone: form['고객전화'], reissue: String(b.reissue || '').slice(0, 80) };   // v37.15 재발행 표시 유지
+    const viewForm = { grade: form['등급'], plantId: form['고유번호'], variety: form['품종명'], breeder: form['육종가'], bredYear: form['육종연도'], mother: form['모본'], father: form['부본'], dna: form['DNA마커'], owner: form['소유자'], history: form['소유이력'], adminMsg: form['관리자메시지'], phone: form['고객전화'], reissue: String(b.reissue || '').slice(0, 80), rwhy: b.rwhy === 'label' ? 'label' : '' };   // v37.15·16 재발행 표시 유지
     res.render('register', { error: korErr(err), form: viewForm, result: null, grades: Object.keys(sheets.GRADE_TABS) });
   }
 });

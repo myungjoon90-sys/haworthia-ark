@@ -251,6 +251,20 @@ function openDb(dataDir) {
       PRIMARY KEY(blocker_id, blocked_id)
     );
     CREATE INDEX IF NOT EXISTS ix_blocks_blocked ON blocks(blocked_id);`);
+  // v37.18 명예의 전당 — 달마다 1~3위 (hof) · 확정한 달 (hof_months)
+  db.exec(`CREATE TABLE IF NOT EXISTS hof(
+      month TEXT NOT NULL,
+      rank INTEGER NOT NULL,
+      post_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      score INTEGER DEFAULT 0,
+      how TEXT DEFAULT 'auto',
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY(month, rank)
+    );
+    CREATE INDEX IF NOT EXISTS ix_hof_user ON hof(user_id);
+    CREATE INDEX IF NOT EXISTS ix_hof_post ON hof(post_id);
+    CREATE TABLE IF NOT EXISTS hof_months(month TEXT PRIMARY KEY, done_at INTEGER NOT NULL, n INTEGER DEFAULT 0);`);
   return db;
 }
 
