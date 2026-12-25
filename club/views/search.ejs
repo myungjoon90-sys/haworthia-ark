@@ -1,18 +1,27 @@
 <%- include('_head') %>
-<%# v37.11 (2026-12-13 사장님 B안) 태그 검색 — 치는 동안 후보 · 고르면 그 태그 화면 · 최근 찾은 태그(이 폰에만) · 인기 태그 %>
+<%# v37.11 (2026-12-13 사장님 B안) 태그 검색 — 치는 동안 후보 · 고르면 그 태그 화면 · 최근 찾은 태그(이 폰에만) · 인기 태그
+    v37.20 (2026-12-25 사장님 A안) 닉네임으로 회원도 같이 — 👤 회원 / 🏷 태그 두 묶음 %>
 <div class="sch">
   <form class="search schf" method="get" action="<%= B %>/search" id="schf" role="search">
-    <span class="hash" aria-hidden="true">#</span>
-    <input id="schq" name="q" value="<%= qtext.replace(/^[#＃]+/, '') %>" placeholder="<%= t('품종명·태그 찾기 (예: 미카엘)') %>" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="<%= t('태그 검색') %>" autofocus>
+    <span class="hash" aria-hidden="true">🔍</span>
+    <input id="schq" name="q" value="<%= qtext.replace(/^[#＃@＠]+/, '') %>" placeholder="<%= t('품종명·태그·닉네임 찾기') %>" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="<%= t('검색') %>" autofocus>
     <button type="button" class="clr" id="schclr" aria-label="<%= t('지우기') %>" <%= qtext ? '' : 'hidden' %>>✕</button>
   </form>
 
+  <% var users = typeof users !== 'undefined' ? users : []; %>
+  <h3 class="schgh" id="schuh" <%= users.length ? '' : 'hidden' %>>👤 <%= t('회원') %></h3>
+  <ul class="schres schu" id="schures" aria-live="polite">
+    <% users.forEach(function (u) { %>
+    <li><a href="<%= B %>/u/<%= encodeURIComponent(u.nick) %>"><span class="ava<%= AVC(u.id) %>"><%- AVI(u.id, u.nick) %></span><b><%= u.nick %><% if (u.old) { %> <i class="old"><%= t('예전: {n}', { n: u.old }) %></i><% } %></b><small><%= t('글 {n}', { n: u.posts }) %><% if (!u.op && u.tier) { %> · <%= u.tier.icon %><%= t(u.tier.name) %><% } %><% if (u.breeder) { %> · <%= u.breeder.icon %><%= t(u.breeder.name) %><% } %></small></a></li>
+    <% }); %>
+  </ul>
+  <h3 class="schgh" id="schth" <%= users.length && list.length ? '' : 'hidden' %>>🏷 <%= t('태그') %></h3>
   <ul class="schres" id="schres" aria-live="polite">
     <% list.forEach(function (x) { %>
     <li><a href="<%= B %>/t/<%= encodeURIComponent(x.key) %>" data-tk="<%= x.key %>" data-tw="<%= x.word %>"><b>#<%= x.word %></b><small><%= x.n ? t('{n}장', { n: x.n }) : t('아직 사진 없음') %></small></a></li>
     <% }); %>
   </ul>
-  <div class="schnone" id="schnone" <%= qtext && !list.length ? '' : 'hidden' %>><%= t('찾는 태그가 없습니다. 띄어쓰기 없이 품종명 일부만 적어 보세요.') %></div>
+  <div class="schnone" id="schnone" <%= qtext && !list.length && !users.length ? '' : 'hidden' %>><%= t('찾는 태그나 회원이 없습니다. 띄어쓰기 없이 일부만 적어 보세요.') %></div>
 
   <div id="schhome" <%= qtext ? 'hidden' : '' %>>
     <div class="sec schsec" id="schrecent" hidden><h2><%= t('최근 찾은 태그') %></h2><button type="button" class="r" id="schrclr"><%= t('모두 지우기') %></button></div>

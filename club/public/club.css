@@ -969,3 +969,10 @@ html.evpop-on{overflow:hidden}
 .hofadm .hr .tx{flex:1;min-width:0;font-size:13px}
 .hofadm .hr .tx small{color:var(--sub)}
 .hofadm .hr .bb{display:flex;gap:4px;flex:none}
+/* v37.20 닉네임 검색 — 👤 회원 / 🏷 태그 */
+.schgh{margin:14px 2px 6px;font-size:13px;font-weight:700;color:var(--sub)}
+.schgh[hidden]{display:none}
+.schu a .ava{width:34px;height:34px;font-size:14px}
+.schu a b .old{font-style:normal;font-weight:400;font-size:12px;color:var(--sub);margin-left:4px}
+.schf .hash{font-size:14px;left:13px}   /* v37.20 # → 🔍 */
+.schf input#schq{padding-left:38px}

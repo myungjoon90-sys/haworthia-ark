@@ -448,6 +448,7 @@
   (function () {
     var f = document.getElementById('schf'); if (!f) return;
     var inp = document.getElementById('schq'), res = document.getElementById('schres'), none = document.getElementById('schnone');
+    var ures = document.getElementById('schures'), uh = document.getElementById('schuh'), th = document.getElementById('schth');   // v37.20 회원
     var home = document.getElementById('schhome'), clr = document.getElementById('schclr');
     var RK = 'clubRecentTags', seq = 0, tm = 0;
     function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -460,22 +461,28 @@
       document.getElementById('schrecent').hidden = !a.length;
       box.innerHTML = a.map(function (x) { return '<span class="chip rchip"><a href="' + tagUrl(x.k) + '" data-tk="' + esc(x.k) + '" data-tw="' + esc(x.w) + '">#' + esc(x.w) + '</a><button type="button" data-rdel="' + esc(x.k) + '" aria-label="' + esc(L('지우기')) + '">✕</button></span>'; }).join('');
     }
-    function show(list, v) {
+    function show(list, v, us) {
+      us = us || [];
       res.innerHTML = list.map(function (x) {
         return '<li><a href="' + tagUrl(x.key) + '" data-tk="' + esc(x.key) + '" data-tw="' + esc(x.word) + '"><b>#' + esc(x.word) + '</b><small>' +
           esc(x.n ? L('{n}장', { n: x.n }) : L('아직 사진 없음')) + '</small></a></li>';
       }).join('');
-      none.hidden = !!list.length || !v;
+      ures.innerHTML = us.map(function (u) {   // v37.20 회원 — 누르면 그 온실
+        return '<li><a href="' + esc(u.url) + '"><span class="ava' + (u.av ? ' img' : '') + '">' + (u.av ? '<img src="' + esc(u.av) + '" alt="">' : esc(String(u.nick).slice(0, 1))) + '</span><b>' + esc(u.nick) +
+          (u.old ? ' <i class="old">' + esc(L('예전: {n}', { n: u.old })) + '</i>' : '') + '</b><small>' + esc(L('글 {n}', { n: u.n })) + (u.tier ? ' · ' + esc(u.tier) : '') + '</small></a></li>';
+      }).join('');
+      uh.hidden = !us.length; th.hidden = !(us.length && list.length);
+      none.hidden = !!list.length || !!us.length || !v;
     }
-    function norm(v) { return String(v || '').replace(/^[#＃\s]+/, '').trim(); }
+    function norm(v) { return String(v || '').replace(/^[#＃@＠\s]+/, '').trim(); }
     function run() {
       var v = norm(inp.value), my = ++seq;
       clr.hidden = !inp.value;
       home.hidden = !!v;
-      if (!v) { res.innerHTML = ''; none.hidden = true; return; }
+      if (!v) { res.innerHTML = ''; ures.innerHTML = ''; uh.hidden = th.hidden = true; none.hidden = true; return; }
       fetch(B + '/api/tags?for=search&q=' + encodeURIComponent(v), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
         if (my !== seq) return;   // 늦게 온 옛 결과는 버림
-        show((r && r.list) || [], v);
+        show((r && r.list) || [], v, (r && r.users) || []);
       }).catch(function () {});
     }
     inp.addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(run, 140); });
@@ -485,6 +492,7 @@
       var v = norm(inp.value); if (!v) return;
       var go = function () { location.href = B + '/search?q=' + encodeURIComponent(v); };
       fetch(B + '/api/tags?for=search&q=' + encodeURIComponent(v), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
+        if (r && !r.exact && r.exactUser) { location.href = r.exactUser; return; }   // v37.20 똑같은 닉네임 → 그 온실
         if (!r || !r.exact) return go();
         var hit = (r.list || []).filter(function (x) { return x.key === r.exact; })[0];
         remember(r.exact, hit ? hit.word : v);

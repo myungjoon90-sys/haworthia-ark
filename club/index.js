@@ -25,7 +25,7 @@ const qrcode = require('qrcode-generator');
 
 const VIEWS = path.join(__dirname, 'views');
 const PUBLIC = path.join(__dirname, 'public');
-const VERSION = 'club-38';  // v37.18 명예의 전당 · v37.17 페이지 번호 (화면 글꼴·모양 파일을 새로 받게) · v37.14 흐린 사진 거르기·점수 보류·기존 사진 검사 · v37.13 club-36 사진 보며 댓글 보기(폰: 댓글 창 · PC: 나란히) · v37.12 club-35 구글 심사 전용 번호 · v37.11 club-34 태그 검색 · v37.10 club-33 글쓰기 화면에선 글쓰기 단추 끔 (v37.9 club-32 목록 위치 기억 · 사진 편집 · v37.8 club-31 댓글 좋아요)
+const VERSION = 'club-39';  // v37.20 닉네임 검색 · club-38 v37.18 명예의 전당 · v37.17 페이지 번호 (화면 글꼴·모양 파일을 새로 받게) · v37.14 흐린 사진 거르기·점수 보류·기존 사진 검사 · v37.13 club-36 사진 보며 댓글 보기(폰: 댓글 창 · PC: 나란히) · v37.12 club-35 구글 심사 전용 번호 · v37.11 club-34 태그 검색 · v37.10 club-33 글쓰기 화면에선 글쓰기 단추 끔 (v37.9 club-32 목록 위치 기억 · 사진 편집 · v37.8 club-31 댓글 좋아요)
 // (예전) const VERSION = 'club-14';  // v33.7 방주 화면 숫자 줄(품종 수 → 방주 갤러리 버튼) — 폰이 새 css 를 받도록 (v33.6: 이용약관·차단·저장 공간·백업 창고)
 
 // ---- 활동 등급 (사장님 결정 2026-11-15 보석형 · 2026-11-16 기준 바꿈: 실버 10/20 · 골드 30/60 · 플래티넘 70/140 · 다이아 150/300) ----
@@ -209,7 +209,7 @@ function mountClub(app, deps) {
   // 번역이 빠진 문장 모으기 (시험 모드에서 /club/_missing 으로 확인)
   const MISSING = DEV ? new Set() : null;
   // 화면 스크립트(club.js)에서 쓰는 문장
-  const JS_KEYS = ['흐림', '초점이 맞지 않은 것 같습니다', '{n}번 사진이 많이 흐립니다. 잎 무늬가 보이도록 다시 찍어 주세요.', '{n}번 사진이 흐리거나 작습니다. 올릴 수는 있지만, 이벤트 점수는 운영자가 확인한 뒤에 들어갑니다.', '다시 고르기', '그래도 올리기', '오늘 다른 사람 사진을 {n}개 더 올릴 수 있습니다.', '다른 사람 사진은 출처를 적어 주세요. (예: @닉네임 · 인스타그램)', '메일이 오지 않으면', '문자가 오지 않으면', '번호 다시 입력', '주소 다시 입력', '이메일 주소를 확인해 주세요.', '인증번호를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.', '중국(+86) 번호로는 인증 문자를 보낼 수 없습니다. 「이메일」로 로그인해 주세요.', '댓글을 입력해 주세요.', '사진을 열 수 없습니다.', '내용이 너무 깁니다. 2,000자까지 쓸 수 있습니다.', '이용약관 동의', '게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.', '이용약관 보기', '취소', '동의합니다',
+  const JS_KEYS = ['예전: {n}', '글 {n}', '흐림', '초점이 맞지 않은 것 같습니다', '{n}번 사진이 많이 흐립니다. 잎 무늬가 보이도록 다시 찍어 주세요.', '{n}번 사진이 흐리거나 작습니다. 올릴 수는 있지만, 이벤트 점수는 운영자가 확인한 뒤에 들어갑니다.', '다시 고르기', '그래도 올리기', '오늘 다른 사람 사진을 {n}개 더 올릴 수 있습니다.', '다른 사람 사진은 출처를 적어 주세요. (예: @닉네임 · 인스타그램)', '메일이 오지 않으면', '문자가 오지 않으면', '번호 다시 입력', '주소 다시 입력', '이메일 주소를 확인해 주세요.', '인증번호를 보냈습니다. 메일함(스팸함 포함)을 확인해 주세요.', '중국(+86) 번호로는 인증 문자를 보낼 수 없습니다. 「이메일」로 로그인해 주세요.', '댓글을 입력해 주세요.', '사진을 열 수 없습니다.', '내용이 너무 깁니다. 2,000자까지 쓸 수 있습니다.', '이용약관 동의', '게시물과 댓글을 등록하려면 이용약관에 동의해 주세요. 다른 사람의 사진·욕설·광고·불법 게시물은 올릴 수 없으며, 위반 시 삭제·이용 제한될 수 있습니다.', '이용약관 보기', '취소', '동의합니다',
     '불러오는 중…', '더 보기', '주소를 복사했습니다.', '실패했습니다.', '사진은 10장까지 올릴 수 있습니다.', '대표', '삭제',
     '{n}/10장', '새 식물 이름을 입력해 주세요.', '저장하는 중…', '저장', '사진 또는 내용을 입력해 주세요.', '올리는 중… {p}%', '등록', '서버 응답 오류',
     '인터넷 연결을 확인해 주세요.', '올리는 중…', '보내는 중…', '인증번호 받기', '시험 모드: 인증번호 {code}', '방주 멤버로 확인되었습니다 ✦',
@@ -2268,12 +2268,55 @@ self.addEventListener('fetch',e=>{
     const rk = resolveTag(k);
     return (q('SELECT 1 FROM tags WHERE key=? AND merged_into=\'\'').get(rk) || ark.names.has(rk)) ? rk : '';
   }
+  // =============================================================
+  // v37.20 (2026-12-25 사장님: 「손님들이 닉네임으로 검색하는 방법도 있어?」 → A안 한 검색창에 태그·회원 함께)
+  //  닉네임 일부로 찾기 · 예전 닉네임(nick_history)으로도 · 똑같은 닉네임 > 앞부분 같음 > 들어 있음 > 글 많은 순
+  //  안 나옴: 이용 정지(blocked) 회원 · 내가 차단한 회원 (탈퇴 회원은 계정이 지워져 원래 없음)
+  // =============================================================
+  function findUsers(text, viewer, limit) {
+    const k = String(text || '').normalize('NFC').toLowerCase().replace(/^[@＠#＃\s]+/, '').replace(/\s+/g, '').slice(0, 30);
+    if (!k) return [];
+    const like = '%' + k.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+    const blk = blockedIds(viewer && viewer.id);
+    const rows = q(`SELECT u.id, u.nick, u.nick_key, '' old FROM users u WHERE u.blocked=0 AND u.nick_key LIKE ? ESCAPE '\\'
+      UNION ALL SELECT u.id, u.nick, u.nick_key, h.old_key old FROM nick_history h JOIN users u ON u.id=h.user_id WHERE u.blocked=0 AND h.old_key LIKE ? ESCAPE '\\'
+      LIMIT 300`).all(like, like);
+    const best = new Map();
+    for (const r of rows) {
+      if (blk.has(r.id)) continue;
+      const key = r.old || r.nick_key;
+      const rank = (key === k ? 0 : key.startsWith(k) ? 1 : 2) + (r.old ? 3 : 0);   // 지금 닉네임이 먼저
+      const b = best.get(r.id);
+      if (!b || rank < b.rank) best.set(r.id, { id: r.id, nick: r.nick, old: r.old || '', rank });
+    }
+    const list = [...best.values()];
+    if (!list.length) return [];
+    const ids = list.map((x) => x.id), ph = ids.map(() => '?').join(',');
+    const pn = new Map(q(`SELECT p.user_id, COUNT(*) n FROM posts p WHERE ${VISIBLE} AND p.user_id IN (${ph}) GROUP BY p.user_id`).all(...ids).map((x) => [x.user_id, x.n]));
+    list.forEach((x) => { x.posts = pn.get(x.id) || 0; });
+    list.sort((a, b) => a.rank - b.rank || b.posts - a.posts || a.nick.localeCompare(b.nick));
+    return withTiers(list.slice(0, limit || 10));
+  }
+  const exactUser = (text) => { const k = String(text || '').normalize('NFC').toLowerCase().replace(/^[@＠#＃\s]+/, '').replace(/\s+/g, ''); return k ? q('SELECT nick FROM users WHERE nick_key=? AND blocked=0').get(k) : null; };
+  function userJson(req, u) {
+    const t = res_t(req);
+    const f = avIds.get(u.id);
+    return { nick: u.nick, url: `${req.B}/u/${encodeURIComponent(u.nick)}`, old: u.old, n: u.posts, av: f ? `${req.B}/media/${f}` : '',
+      tier: [!u.op && u.tier ? u.tier.icon + t(u.tier.name) : '', u.breeder ? u.breeder.icon + t(u.breeder.name) : ''].filter(Boolean).join(' ') };
+  }
+  const res_t = (req) => I18N.makeT(req.lang);
+
   r.get('/api/tags', async (req, res) => {
     await arkData(1200);
     const search = req.query.for === 'search';
     const k = T.tagKey(req.query.q || '');
     const out = { ok: true, list: tagFind(k, req.user, { search, limit: search ? 20 : 14 }) };
-    if (search) out.exact = exactTag(k);   // 검색 화면 엔터: 이게 있으면 바로 그 태그 화면
+    if (search) {
+      out.exact = exactTag(k);   // 검색 화면 엔터: 이게 있으면 바로 그 태그 화면
+      out.users = findUsers(req.query.q, req.user, 8).map((u) => userJson(req, u));   // v37.20 회원
+      const eu = out.exact ? null : exactUser(req.query.q);
+      if (eu) out.exactUser = `${req.B}/u/${encodeURIComponent(eu.nick)}`;   // 엔터: 똑같은 닉네임이면 그 온실
+    }
     res.json(out);
   });
 
@@ -2287,8 +2330,9 @@ self.addEventListener('fetch',e=>{
     const ex = exactTag(k);
     if (ex) return res.redirect(req.B + '/t/' + encodeURIComponent(ex));
     const list = k ? tagFind(k, req.user, { search: true, limit: 30 }) : [];
+    const users = qtext ? findUsers(qtext, req.user, 10) : [];   // v37.20 회원
     const popular = tagFind('', req.user, { search: true, limit: 20 });
-    page(res, 'search', { tab: 'search', qtext, list, popular, title: '태그 검색' });
+    page(res, 'search', { tab: 'search', qtext, list, users, popular, title: '검색' });
   });
 
   // =============================================================

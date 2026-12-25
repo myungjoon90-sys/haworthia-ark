@@ -3540,5 +3540,35 @@ module.exports = {
   "View post →",
   "查看帖子 →",
   "查看貼文 →"
+ ],
+ "회원": [
+  "Members",
+  "会员",
+  "會員"
+ ],
+ "검색": [
+  "Search",
+  "搜索",
+  "搜尋"
+ ],
+ "글 {n}": [
+  "{n} posts",
+  "帖子 {n}",
+  "貼文 {n}"
+ ],
+ "예전: {n}": [
+  "formerly {n}",
+  "曾用名：{n}",
+  "曾用名：{n}"
+ ],
+ "품종명·태그·닉네임 찾기": [
+  "Search varieties, tags or nicknames",
+  "搜索品种名·标签·昵称",
+  "搜尋品種名·標籤·暱稱"
+ ],
+ "찾는 태그나 회원이 없습니다. 띄어쓰기 없이 일부만 적어 보세요.": [
+  "No matching tags or members. Try typing part of the name without spaces.",
+  "没有找到相关标签或会员。请不加空格输入部分名称。",
+  "沒有找到相關標籤或會員。請不加空格輸入部分名稱。"
  ]
 };
